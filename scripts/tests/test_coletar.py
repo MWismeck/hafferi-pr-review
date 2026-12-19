@@ -124,6 +124,12 @@ class ExtractFindingsTest(unittest.TestCase):
     def test_minutes_use_the_latest_check_or_bot_comment(self):
         self.assertEqual(coletar.minutes_to_finish(SYNTHETIC), 9.0)
 
+    def test_pending_until_every_check_completes(self):
+        self.assertFalse(coletar.is_finished(SYNTHETIC))
+        self.assertFalse(coletar.is_finished({**SYNTHETIC, "check_runs": []}))
+        done = {**SYNTHETIC, "check_runs": [{"name": "trivy", "completed_at": "2026-12-20T10:06:30Z"}]}
+        self.assertTrue(coletar.is_finished(done))
+
     def test_minutes_without_activity(self):
         raw = {**SYNTHETIC, "check_runs": [], "issue_comments": [], "review_comments": []}
         self.assertIsNone(coletar.minutes_to_finish(raw))
@@ -182,7 +188,10 @@ class MainTest(unittest.TestCase):
             self.assertNotIn("stack", blind[0])
             self.assertNotIn("link_comentario", blind[0])
             self.assertTrue(all("github.com" not in row["texto"] for row in blind))
-            self.assertEqual([(r["stack"], r["achados"]) for r in runs], [("free", "4"), ("claude", "0")])
+            self.assertEqual(
+                [(r["stack"], r["status"], r["minutos"], r["achados"]) for r in runs],
+                [("free", "pendente", "", "4"), ("claude", "concluida", "1.1", "0")],
+            )
 
             blind[0]["classificacao"] = "pegou"
             blind[0]["utilidade"] = "2"

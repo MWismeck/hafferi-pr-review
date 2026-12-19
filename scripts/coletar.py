@@ -32,7 +32,7 @@ FINDING_FIELDS = [
     "texto", *SCORE_FIELDS, "minutos", "custo_usd", "link_comentario",
 ]
 BLIND_FIELDS = ["row_id", "caso", "rodada", "revisor_cego", "arquivo", "linha", "texto", *SCORE_FIELDS]
-RUN_FIELDS = ["caso", "rodada", "stack", "url", "minutos", "achados"]
+RUN_FIELDS = ["caso", "rodada", "stack", "url", "status", "minutos", "achados"]
 REVIEWERS = ("Reviewer 1", "Reviewer 2")
 
 META_COMMENTS = [
@@ -96,6 +96,7 @@ class PrResult:
     pr: PullRequest
     findings: list[Finding] = field(default_factory=list)
     minutes: float | None = None
+    finished: bool = False
 
 
 def parse_time(value: str) -> datetime:
@@ -176,11 +177,18 @@ def minutes_to_finish(raw: dict[str, Any]) -> float | None:
     return round((max(ends) - opened).total_seconds() / 60, 1)
 
 
+def is_finished(raw: dict[str, Any]) -> bool:
+    runs = raw["check_runs"]
+    return bool(runs) and all(run.get("completed_at") for run in runs)
+
+
 def collect(api: Api, prs: list[PullRequest]) -> list[PrResult]:
     results = []
     for pr in prs:
         raw = fetch_raw(api, pr)
-        results.append(PrResult(pr=pr, findings=extract_findings(raw), minutes=minutes_to_finish(raw)))
+        results.append(PrResult(
+            pr=pr, findings=extract_findings(raw), minutes=minutes_to_finish(raw), finished=is_finished(raw),
+        ))
     return results
 
 
@@ -228,8 +236,9 @@ def build_rows(
     for result in results:
         pr = result.pr
         reviewer = key[pr.caso][pr.stack]
-        minutes = "" if result.minutes is None else result.minutes
+        minutes = "" if result.minutes is None or not result.finished else result.minutes
         runs.append({"caso": pr.caso, "rodada": pr.rodada, "stack": pr.stack, "url": pr.url,
+                     "status": "concluida" if result.finished else "pendente",
                      "minutos": minutes, "achados": len(result.findings)})
         for finding in result.findings:
             rid = row_id(finding.link)
@@ -270,11 +279,15 @@ def main(argv: list[str] | None = None, api: Api | None = None) -> int:
     key_path.write_text(json.dumps(key, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
     scores = {row["row_id"]: row for row in read_csv(args.out / "para-nota.csv")}
-    findings, blind, runs = build_rows(collect(api or GhApi(), prs), key, scores)
+    results = collect(api or GhApi(), prs)
+    findings, blind, runs = build_rows(results, key, scores)
     write_csv(args.out / "achados.csv", FINDING_FIELDS, findings)
     write_csv(args.out / "para-nota.csv", BLIND_FIELDS, blind)
     write_csv(args.out / "execucoes.csv", RUN_FIELDS, runs)
     print(f"{len(prs)} PRs, {len(findings)} findings -> {args.out}")
+    pending = [result.pr.url for result in results if not result.finished]
+    if pending:
+        print("still running, collect again later:\n  " + "\n  ".join(pending), file=sys.stderr)
     return 0
 
 

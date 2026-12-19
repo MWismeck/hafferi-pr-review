@@ -3,11 +3,13 @@ name: Security checks
 on:
   pull_request:
     types: [opened, synchronize, ready_for_review, reopened]
+  push:
+    branches: [main]
 
 permissions: {}
 
 concurrency:
-  group: security-checks-${{ github.event.pull_request.number }}
+  group: security-checks-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -27,6 +29,7 @@ jobs:
           SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
 
   gitleaks:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -81,6 +84,7 @@ jobs:
           category: trivy-fs
 
   dependency-review:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
