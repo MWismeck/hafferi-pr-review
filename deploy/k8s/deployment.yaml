@@ -26,7 +26,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: api
-          image: ghcr.io/mwismeck/orders-api:0.1.0
+          image: 111122223333.dkr.ecr.us-east-1.amazonaws.com/orders-api:0.1.0
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
