@@ -3,3 +3,4 @@ docs/
 *.tfstate
 *.tfstate.*
 .env
+__pycache__/

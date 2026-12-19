@@ -13,7 +13,8 @@ B (Claude via claude-code-action com o plugin code-review).
 - casos/: por caso, NN-nome.patch (git diff contra o main, sem commit) e NN-nome.pr.md (1ª linha: título da PR e da mensagem de commit; resto: descrição). Cada patch aplica sozinho no main.
 - stacks/free, stacks/claude: workflows e configs de cada stack.
 - scripts/: espelhar.sh e abrir-prs.sh (bash, Git Bash no Windows e Linux); coletar.py e placar.py (Python 3, só biblioteca padrão + gh CLI).
-- resultados/: achados.csv e PLACAR.md. PLACAR.md é gerado, nunca editado à mão.
+- resultados/: prs.csv (gerado pelo abrir-prs.sh), achados.csv, execucoes.csv e para-nota.csv (gerados pelo coletar.py; as notas digitadas no para-nota.csv são preservadas) e PLACAR.md. PLACAR.md é gerado, nunca editado à mão.
+- Valores de classificacao: pegou, extra_real, falso_positivo, ruido. utilidade: 0, 1 ou 2. severidade_ok: sim ou nao.
 - REGRAS.md: regras de revisão iguais para as duas stacks.
 - docs/: notas locais de ideia e decisões. Ignorado pelo git, nunca sobe.
 
