@@ -37,7 +37,13 @@ The stack with the highest F1 on security and logic cases wins; a tie goes to th
 
 ## Answer key
 
-SHA-256: TBD
+SHA-256 of `gabarito.yaml`, sealed on 2026-12-19:
+
+```
+582a00fb46ffe710835cbce51f9444057e32d3e09231c6d98785cb0857d82631
+```
+
+The file is published in `resultados/` after scoring, so anyone can check that it matches.
 
 ## Scoreboard
 

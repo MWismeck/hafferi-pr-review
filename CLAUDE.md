@@ -10,7 +10,7 @@ B (Claude via claude-code-action com o plugin code-review).
   src/infrastructure (Postgres, arquivos), src/http (Express: rotas, middlewares, schemas).
   Dependências só apontam para dentro: http e infrastructure dependem de application, que depende de domain.
 - deploy/k8s, deploy/terraform: manifests e IaC corretos, base que os casos estragam.
-- casos/: um .patch por caso de teste.
+- casos/: por caso, NN-nome.patch (git diff contra o main, sem commit) e NN-nome.pr.md (1ª linha: título da PR e da mensagem de commit; resto: descrição). Cada patch aplica sozinho no main.
 - stacks/free, stacks/claude: workflows e configs de cada stack.
 - scripts/: espelhar.sh e abrir-prs.sh (bash, Git Bash no Windows e Linux); coletar.py e placar.py (Python 3, só biblioteca padrão + gh CLI).
 - resultados/: achados.csv e PLACAR.md. PLACAR.md é gerado, nunca editado à mão.
