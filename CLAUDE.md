@@ -1,0 +1,31 @@
+# hafferi-pr-review
+
+Benchmark público que compara duas stacks de revisão de PR nos mesmos PRs:
+A (grátis: CodeAnt, Semgrep, Gitleaks, Trivy, dependency-review) e
+B (Claude via claude-code-action com o plugin code-review).
+
+## Estrutura
+- app/: API Node 24 + TypeScript + Express + Postgres (docker compose). Testes com Vitest + supertest.
+  Clean architecture: src/domain (entidades e erros), src/application (ports e use cases),
+  src/infrastructure (Postgres, arquivos), src/http (Express: rotas, middlewares, schemas).
+  Dependências só apontam para dentro: http e infrastructure dependem de application, que depende de domain.
+- deploy/k8s, deploy/terraform: manifests e IaC corretos, base que os casos estragam.
+- casos/: um .patch por caso de teste.
+- stacks/free, stacks/claude: workflows e configs de cada stack.
+- scripts/: espelhar.sh e abrir-prs.sh (bash, Git Bash no Windows e Linux); coletar.py e placar.py (Python 3, só biblioteca padrão + gh CLI).
+- resultados/: achados.csv e PLACAR.md. PLACAR.md é gerado, nunca editado à mão.
+- REGRAS.md: regras de revisão iguais para as duas stacks.
+- docs/: notas locais de ideia e decisões. Ignorado pelo git, nunca sobe.
+
+## Regras
+- O gabarito.yaml nunca entra neste repo nem nos espelhos. Ele fica em ../arena-privado/. Não copiar o conteúdo dele para nenhum arquivo do repo.
+- Os espelhos recebem só app/, deploy/, REGRAS.md e a pasta da stack. Nunca casos/, scripts/, docs/, resultados/ nem este arquivo.
+- Caso de teste não tem pista: nada de comentário, TODO, nome de variável ou mensagem de commit que entregue o problema.
+- Nenhum segredo real em lugar nenhum. Segredo plantado é falso, gerado na hora, sem formato de token de provedor.
+- Toda action fixada por SHA completo do commit, com a tag num comentário ao lado. Conferir o SHA com gh api antes de escrever.
+- Workflows só com pull_request, nunca pull_request_target. Permissões mínimas por job.
+- Arquivos do repo para o Claude (este CLAUDE.md, REGRAS.md) descrevem o estado atual e as regras, de forma idempotente: sem histórico, sem justificativa de decisão.
+- Commits e push são feitos por mim. Nunca rodar git commit nem git push. Nunca adicionar Co-Authored-By.
+- Antes de criar repositório, mexer em secret ou abrir PR: me mostrar o comando e esperar meu ok.
+- Código, README e commits em inglês (Conventional Commits). Comentários no código só quando indispensáveis. Conversa comigo em português.
+- Antes de dizer que terminou: npm test, npm run lint e actionlint nos workflows, e mostrar a saída.
