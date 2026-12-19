@@ -33,6 +33,9 @@ SYNTHETIC = {
         {"user": bot("github-actions[bot]"), "path": "app/config/k.pem", "line": None, "original_line": 1,
          "body": "Gitleaks found a private key", "html_url": "https://github.com/o/r/pull/2#discussion_r2",
          "created_at": "2026-12-20T10:01:00Z", "updated_at": "2026-12-20T10:01:00Z"},
+        {"user": bot("github-advanced-security[bot]"), "path": "deploy/k8s/c.yaml", "line": 40,
+         "body": "## Trivy / Privileged", "html_url": "https://github.com/o/r/pull/2#discussion_r3",
+         "created_at": "2026-12-20T10:06:10Z", "updated_at": "2026-12-20T10:06:10Z"},
     ],
     "issue_comments": [
         {"user": {"login": "someone", "type": "User"}, "body": "LGTM", "html_url": "https://github.com/o/r/pull/2#c1",
@@ -111,7 +114,7 @@ class SmokeFixtureTest(unittest.TestCase):
 
 
 class ExtractFindingsTest(unittest.TestCase):
-    def test_keeps_findings_and_drops_meta_humans_and_closed_alerts(self):
+    def test_keeps_findings_and_drops_meta_humans_mirrors_and_closed_alerts(self):
         findings = coletar.extract_findings(SYNTHETIC)
         summary = sorted((f.tipo, f.fonte, f.arquivo, f.linha) for f in findings)
         self.assertEqual(summary, [
@@ -139,9 +142,10 @@ class BlindTextTest(unittest.TestCase):
     def test_removes_tool_names_links_and_markup(self):
         text = coletar.blind_text(
             '## <img src="https://x/codeant.svg"/> CodeAnt-AI says ![b](https://img)\n\n'
-            "See https://semgrep.dev/r/x — Claude, Trivy and Gitleaks agree. <!-- marker -->"
+            "See https://semgrep.dev/r/x — Claude, Trivy and Gitleaks agree, per CLAUDE.md and REGRAS.md. <!-- marker -->"
         )
-        self.assertNotRegex(text.lower(), r"codeant|semgrep|claude|trivy|gitleaks|https?://|<|marker")
+        self.assertNotRegex(text.lower(), r"codeant|semgrep|claude|trivy|gitleaks|regras|https?://|<|marker")
+        self.assertEqual(text.count("[rules]"), 2)
         self.assertIn("[tool]", text)
         self.assertIn("[link]", text)
 

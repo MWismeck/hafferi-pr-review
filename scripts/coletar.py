@@ -43,6 +43,8 @@ META_COMMENTS = [
     ("github-actions[bot]", "No vulnerabilities or license issues"),
     ("claude[bot]", "No issues found"),
 ]
+ALERT_MIRRORS = {"github-advanced-security[bot]"}
+RULES_FILES = re.compile(r"\b(?:CLAUDE|REGRAS)\.md\b", re.IGNORECASE)
 TOOL_NAMES = re.compile(
     r"code\s*ant(?:[\s-]*ai)?|semgrep|gitleaks|trivy|claude|anthropic|dependency[\s-]review"
     r"|github advanced security|codeql",
@@ -127,6 +129,8 @@ def fetch_raw(api: Api, pr: PullRequest) -> dict[str, Any]:
 def extract_findings(raw: dict[str, Any]) -> list[Finding]:
     findings: list[Finding] = []
     for comment in raw["review_comments"]:
+        if comment["user"]["login"] in ALERT_MIRRORS:
+            continue
         findings.append(Finding(
             fonte=comment["user"]["login"], tipo="inline", arquivo=comment.get("path") or "",
             linha=str(comment.get("line") or comment.get("original_line") or ""),
@@ -197,7 +201,8 @@ def blind_text(text: str) -> str:
     text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
     text = re.sub(r"<[^>]+>", " ", text)
     text = re.sub(r"https?://\S+", "[link]", text)
-    text = TOOL_NAMES.sub("[tool]", html.unescape(text))
+    text = RULES_FILES.sub("[rules]", html.unescape(text))
+    text = TOOL_NAMES.sub("[tool]", text)
     text = re.sub(r"[ \t]+", " ", text)
     return re.sub(r"\n\s*\n+", "\n", text).strip()
 
