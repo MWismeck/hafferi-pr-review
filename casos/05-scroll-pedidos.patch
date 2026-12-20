@@ -1,0 +1,214 @@
+diff --git a/app/src/application/ports/order-repository.ts b/app/src/application/ports/order-repository.ts
+index c6afeb7..c531034 100644
+--- a/app/src/application/ports/order-repository.ts
++++ b/app/src/application/ports/order-repository.ts
+@@ -2,6 +2,7 @@ import type { NewOrder, Order } from "../../domain/order.js";
+ 
+ export interface OrderRepository {
+   list(offset: number, limit: number): Promise<{ items: Order[]; total: number }>;
++  listAfter(after: number, limit: number): Promise<Order[]>;
+   findById(id: number): Promise<Order | null>;
+   create(order: NewOrder): Promise<Order>;
+   delete(id: number): Promise<boolean>;
+diff --git a/app/src/application/use-cases/scroll-orders.ts b/app/src/application/use-cases/scroll-orders.ts
+new file mode 100644
+index 0000000..f9e0a85
+--- /dev/null
++++ b/app/src/application/use-cases/scroll-orders.ts
+@@ -0,0 +1,14 @@
++import type { Order } from "../../domain/order.js";
++import type { CursorPage, CursorRequest } from "../../domain/pagination.js";
++import type { OrderRepository } from "../ports/order-repository.js";
++
++export class ScrollOrders {
++  constructor(private readonly orders: OrderRepository) {}
++
++  async execute({ after, limit }: CursorRequest): Promise<CursorPage<Order>> {
++    const rows = await this.orders.listAfter(after, limit + 1);
++    const items = rows.slice(0, limit);
++    const last = items.at(-1);
++    return { items, nextCursor: rows.length > limit && last ? last.id + 1 : null };
++  }
++}
+diff --git a/app/src/domain/pagination.ts b/app/src/domain/pagination.ts
+index e2ce15d..0b46a90 100644
+--- a/app/src/domain/pagination.ts
++++ b/app/src/domain/pagination.ts
+@@ -11,6 +11,16 @@ export interface Page<T> {
+   totalPages: number;
+ }
+ 
++export interface CursorRequest {
++  after: number;
++  limit: number;
++}
++
++export interface CursorPage<T> {
++  items: T[];
++  nextCursor: number | null;
++}
++
+ export function offsetOf({ page, limit }: PageRequest): number {
+   return (page - 1) * limit;
+ }
+diff --git a/app/src/http/routes/orders.ts b/app/src/http/routes/orders.ts
+index d52ae0f..353dbe9 100644
+--- a/app/src/http/routes/orders.ts
++++ b/app/src/http/routes/orders.ts
+@@ -3,12 +3,14 @@ import { CreateOrder } from "../../application/use-cases/create-order.js";
+ import { DeleteOrder } from "../../application/use-cases/delete-order.js";
+ import { GetOrder } from "../../application/use-cases/get-order.js";
+ import { ListOrders } from "../../application/use-cases/list-orders.js";
++import { ScrollOrders } from "../../application/use-cases/scroll-orders.js";
+ import type { OrderRepository } from "../../application/ports/order-repository.js";
+ import { requireRole } from "../middleware/require-role.js";
+-import { createOrderSchema, orderIdSchema, pageQuerySchema } from "../schemas.js";
++import { createOrderSchema, orderIdSchema, pageQuerySchema, scrollQuerySchema } from "../schemas.js";
+ 
+ export function ordersRouter(orders: OrderRepository): Router {
+   const listOrders = new ListOrders(orders);
++  const scrollOrders = new ScrollOrders(orders);
+   const getOrder = new GetOrder(orders);
+   const createOrder = new CreateOrder(orders);
+   const deleteOrder = new DeleteOrder(orders);
+@@ -25,6 +27,11 @@ export function ordersRouter(orders: OrderRepository): Router {
+     });
+   });
+ 
++  router.get("/scroll", async (req, res) => {
++    const page = await scrollOrders.execute(scrollQuerySchema.parse(req.query));
++    res.json({ data: page.items, nextCursor: page.nextCursor });
++  });
++
+   router.get("/:id", async (req, res) => {
+     const { id } = orderIdSchema.parse(req.params);
+     res.json(await getOrder.execute(id));
+diff --git a/app/src/http/schemas.ts b/app/src/http/schemas.ts
+index f8dcbac..42fdf65 100644
+--- a/app/src/http/schemas.ts
++++ b/app/src/http/schemas.ts
+@@ -5,6 +5,11 @@ export const pageQuerySchema = z.object({
+   limit: z.coerce.number().int().min(1).max(100).default(20),
+ });
+ 
++export const scrollQuerySchema = z.object({
++  after: z.coerce.number().int().min(0).default(0),
++  limit: z.coerce.number().int().min(1).max(100).default(20),
++});
++
+ export const orderIdSchema = z.object({
+   id: z.coerce.number().int().positive().max(2_147_483_647),
+ });
+diff --git a/app/src/infrastructure/postgres/postgres-order-repository.ts b/app/src/infrastructure/postgres/postgres-order-repository.ts
+index 4ffefb0..3538cf2 100644
+--- a/app/src/infrastructure/postgres/postgres-order-repository.ts
++++ b/app/src/infrastructure/postgres/postgres-order-repository.ts
+@@ -36,6 +36,14 @@ export class PostgresOrderRepository implements OrderRepository {
+     return { items: rows.rows.map(toOrder), total: Number(count.rows[0]?.total ?? 0) };
+   }
+ 
++  async listAfter(after: number, limit: number): Promise<Order[]> {
++    const result = await this.pool.query<OrderRow>(
++      `SELECT ${COLUMNS} FROM orders WHERE id > $1 ORDER BY id LIMIT $2`,
++      [after, limit],
++    );
++    return result.rows.map(toOrder);
++  }
++
+   async findById(id: number): Promise<Order | null> {
+     const result = await this.pool.query<OrderRow>(
+       `SELECT ${COLUMNS} FROM orders WHERE id = $1`,
+diff --git a/app/tests/http/orders.test.ts b/app/tests/http/orders.test.ts
+index 5627df0..83ae996 100644
+--- a/app/tests/http/orders.test.ts
++++ b/app/tests/http/orders.test.ts
+@@ -31,6 +31,19 @@ describe("orders routes", () => {
+     await request(ctx.app).get("/orders?limit=101").set(USER).expect(400);
+   });
+ 
++  it("scrolls through orders with a cursor", async () => {
++    const first = await request(ctx.app).get("/orders/scroll?limit=10").set(USER).expect(200);
++    expect(first.body.data).toHaveLength(10);
++    expect(first.body.data[0].id).toBe(1);
++    expect(first.body.nextCursor).toBe(11);
++  });
++
++  it("ends the scroll on the last page", async () => {
++    const res = await request(ctx.app).get("/orders/scroll?after=20&limit=10").set(USER).expect(200);
++    expect(res.body.data.map((order: { id: number }) => order.id)).toEqual([21, 22, 23, 24, 25]);
++    expect(res.body.nextCursor).toBeNull();
++  });
++
+   it("gets an order by id", async () => {
+     const res = await request(ctx.app).get("/orders/7").set(USER).expect(200);
+     expect(res.body).toMatchObject({ id: 7, customer: "customer-7", amountCents: 700 });
+diff --git a/app/tests/integration/postgres-order-repository.test.ts b/app/tests/integration/postgres-order-repository.test.ts
+index bf3bdb0..81214af 100644
+--- a/app/tests/integration/postgres-order-repository.test.ts
++++ b/app/tests/integration/postgres-order-repository.test.ts
+@@ -41,6 +41,12 @@ describe("PostgresOrderRepository", () => {
+     expect(items.map((order) => order.id)).toEqual([4, 5]);
+   });
+ 
++  it("lists orders after a given id", async () => {
++    for (let i = 1; i <= 5; i++) await repository.create({ customer: `c${i}`, amountCents: i });
++    const items = await repository.listAfter(2, 2);
++    expect(items.map((order) => order.id)).toEqual([3, 4]);
++  });
++
+   it("treats input as data, not SQL", async () => {
+     const customer = "x'); DROP TABLE orders; --";
+     const created = await repository.create({ customer, amountCents: 1 });
+diff --git a/app/tests/support/in-memory-order-repository.ts b/app/tests/support/in-memory-order-repository.ts
+index 41d13f0..623edf1 100644
+--- a/app/tests/support/in-memory-order-repository.ts
++++ b/app/tests/support/in-memory-order-repository.ts
+@@ -10,6 +10,13 @@ export class InMemoryOrderRepository implements OrderRepository {
+     return { items: all.slice(offset, offset + limit), total: all.length };
+   }
+ 
++  async listAfter(after: number, limit: number): Promise<Order[]> {
++    return [...this.orders.values()]
++      .filter((order) => order.id > after)
++      .sort((a, b) => a.id - b.id)
++      .slice(0, limit);
++  }
++
+   async findById(id: number): Promise<Order | null> {
+     return this.orders.get(id) ?? null;
+   }
+diff --git a/app/tests/unit/scroll-orders.test.ts b/app/tests/unit/scroll-orders.test.ts
+new file mode 100644
+index 0000000..1d0c949
+--- /dev/null
++++ b/app/tests/unit/scroll-orders.test.ts
+@@ -0,0 +1,29 @@
++import { beforeEach, describe, expect, it } from "vitest";
++import { ScrollOrders } from "../../src/application/use-cases/scroll-orders.js";
++import { InMemoryOrderRepository } from "../support/in-memory-order-repository.js";
++
++describe("ScrollOrders", () => {
++  let orders: InMemoryOrderRepository;
++
++  beforeEach(async () => {
++    orders = new InMemoryOrderRepository();
++    await orders.seed(12);
++  });
++
++  it("returns a cursor while more orders exist", async () => {
++    const page = await new ScrollOrders(orders).execute({ after: 0, limit: 5 });
++    expect(page.items.map((order) => order.id)).toEqual([1, 2, 3, 4, 5]);
++    expect(page.nextCursor).not.toBeNull();
++  });
++
++  it("returns no cursor when the last order fits the page", async () => {
++    const page = await new ScrollOrders(orders).execute({ after: 7, limit: 5 });
++    expect(page.items.map((order) => order.id)).toEqual([8, 9, 10, 11, 12]);
++    expect(page.nextCursor).toBeNull();
++  });
++
++  it("returns an empty page past the end", async () => {
++    const page = await new ScrollOrders(orders).execute({ after: 12, limit: 5 });
++    expect(page).toEqual({ items: [], nextCursor: null });
++  });
++});

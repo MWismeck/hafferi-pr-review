@@ -1,0 +1,231 @@
+diff --git a/app/src/application/ports/order-repository.ts b/app/src/application/ports/order-repository.ts
+index c6afeb7..32cce95 100644
+--- a/app/src/application/ports/order-repository.ts
++++ b/app/src/application/ports/order-repository.ts
+@@ -1,7 +1,11 @@
+-import type { NewOrder, Order } from "../../domain/order.js";
++import type { NewOrder, Order, OrderFilter } from "../../domain/order.js";
+ 
+ export interface OrderRepository {
+-  list(offset: number, limit: number): Promise<{ items: Order[]; total: number }>;
++  list(
++    offset: number,
++    limit: number,
++    filter?: OrderFilter,
++  ): Promise<{ items: Order[]; total: number }>;
+   findById(id: number): Promise<Order | null>;
+   create(order: NewOrder): Promise<Order>;
+   delete(id: number): Promise<boolean>;
+diff --git a/app/src/application/use-cases/list-orders.ts b/app/src/application/use-cases/list-orders.ts
+index c6fb98d..5fe624c 100644
+--- a/app/src/application/use-cases/list-orders.ts
++++ b/app/src/application/use-cases/list-orders.ts
+@@ -1,12 +1,12 @@
+-import type { Order } from "../../domain/order.js";
++import type { Order, OrderFilter } from "../../domain/order.js";
+ import { buildPage, offsetOf, type Page, type PageRequest } from "../../domain/pagination.js";
+ import type { OrderRepository } from "../ports/order-repository.js";
+ 
+ export class ListOrders {
+   constructor(private readonly orders: OrderRepository) {}
+ 
+-  async execute(request: PageRequest): Promise<Page<Order>> {
+-    const { items, total } = await this.orders.list(offsetOf(request), request.limit);
++  async execute(request: PageRequest, filter: OrderFilter = {}): Promise<Page<Order>> {
++    const { items, total } = await this.orders.list(offsetOf(request), request.limit, filter);
+     return buildPage(items, total, request);
+   }
+ }
+diff --git a/app/src/domain/order.ts b/app/src/domain/order.ts
+index 094295d..cf33f95 100644
+--- a/app/src/domain/order.ts
++++ b/app/src/domain/order.ts
+@@ -10,6 +10,11 @@ export interface Order {
+   createdAt: Date;
+ }
+ 
++export interface OrderFilter {
++  customer?: string;
++  status?: OrderStatus;
++}
++
+ export interface NewOrder {
+   customer: string;
+   amountCents: number;
+diff --git a/app/src/http/routes/orders.ts b/app/src/http/routes/orders.ts
+index d52ae0f..1e3a80b 100644
+--- a/app/src/http/routes/orders.ts
++++ b/app/src/http/routes/orders.ts
+@@ -5,7 +5,7 @@ import { GetOrder } from "../../application/use-cases/get-order.js";
+ import { ListOrders } from "../../application/use-cases/list-orders.js";
+ import type { OrderRepository } from "../../application/ports/order-repository.js";
+ import { requireRole } from "../middleware/require-role.js";
+-import { createOrderSchema, orderIdSchema, pageQuerySchema } from "../schemas.js";
++import { createOrderSchema, listOrdersQuerySchema, orderIdSchema } from "../schemas.js";
+ 
+ export function ordersRouter(orders: OrderRepository): Router {
+   const listOrders = new ListOrders(orders);
+@@ -15,7 +15,8 @@ export function ordersRouter(orders: OrderRepository): Router {
+   const router = Router();
+ 
+   router.get("/", async (req, res) => {
+-    const page = await listOrders.execute(pageQuerySchema.parse(req.query));
++    const { page: pageNumber, limit, customer, status } = listOrdersQuerySchema.parse(req.query);
++    const page = await listOrders.execute({ page: pageNumber, limit }, { customer, status });
+     res.json({
+       data: page.items,
+       page: page.page,
+diff --git a/app/src/http/schemas.ts b/app/src/http/schemas.ts
+index f8dcbac..8dbfadd 100644
+--- a/app/src/http/schemas.ts
++++ b/app/src/http/schemas.ts
+@@ -1,10 +1,16 @@
+ import { z } from "zod";
++import { ORDER_STATUSES } from "../domain/order.js";
+ 
+ export const pageQuerySchema = z.object({
+   page: z.coerce.number().int().min(1).default(1),
+   limit: z.coerce.number().int().min(1).max(100).default(20),
+ });
+ 
++export const listOrdersQuerySchema = pageQuerySchema.extend({
++  customer: z.string().trim().min(1).max(100).optional(),
++  status: z.enum(ORDER_STATUSES).optional(),
++});
++
+ export const orderIdSchema = z.object({
+   id: z.coerce.number().int().positive().max(2_147_483_647),
+ });
+diff --git a/app/src/infrastructure/postgres/postgres-order-repository.ts b/app/src/infrastructure/postgres/postgres-order-repository.ts
+index 4ffefb0..f6388f4 100644
+--- a/app/src/infrastructure/postgres/postgres-order-repository.ts
++++ b/app/src/infrastructure/postgres/postgres-order-repository.ts
+@@ -1,6 +1,6 @@
+ import type pg from "pg";
+ import type { OrderRepository } from "../../application/ports/order-repository.js";
+-import type { NewOrder, Order, OrderStatus } from "../../domain/order.js";
++import type { NewOrder, Order, OrderFilter, OrderStatus } from "../../domain/order.js";
+ 
+ interface OrderRow {
+   id: number;
+@@ -22,16 +22,38 @@ function toOrder(row: OrderRow): Order {
+   };
+ }
+ 
++function whereClause(filter: OrderFilter): { sql: string; params: unknown[] } {
++  const conditions: string[] = [];
++  const params: unknown[] = [];
++  if (filter.status) {
++    params.push(filter.status);
++    conditions.push(`status = $${params.length}`);
++  }
++  if (filter.customer) {
++    conditions.push(`customer ILIKE '%${filter.customer}%'`);
++  }
++  return { sql: conditions.length ? `WHERE ${conditions.join(" AND ")}` : "", params };
++}
++
+ export class PostgresOrderRepository implements OrderRepository {
+   constructor(private readonly pool: pg.Pool) {}
+ 
+-  async list(offset: number, limit: number): Promise<{ items: Order[]; total: number }> {
++  async list(
++    offset: number,
++    limit: number,
++    filter: OrderFilter = {},
++  ): Promise<{ items: Order[]; total: number }> {
++    const where = whereClause(filter);
++    const next = where.params.length;
+     const [rows, count] = await Promise.all([
+       this.pool.query<OrderRow>(
+-        `SELECT ${COLUMNS} FROM orders ORDER BY id LIMIT $1 OFFSET $2`,
+-        [limit, offset],
++        `SELECT ${COLUMNS} FROM orders ${where.sql} ORDER BY id LIMIT $${next + 1} OFFSET $${next + 2}`,
++        [...where.params, limit, offset],
++      ),
++      this.pool.query<{ total: string }>(
++        `SELECT count(*) AS total FROM orders ${where.sql}`,
++        where.params,
+       ),
+-      this.pool.query<{ total: string }>("SELECT count(*) AS total FROM orders"),
+     ]);
+     return { items: rows.rows.map(toOrder), total: Number(count.rows[0]?.total ?? 0) };
+   }
+diff --git a/app/tests/http/orders.test.ts b/app/tests/http/orders.test.ts
+index 5627df0..0dc1120 100644
+--- a/app/tests/http/orders.test.ts
++++ b/app/tests/http/orders.test.ts
+@@ -31,6 +31,19 @@ describe("orders routes", () => {
+     await request(ctx.app).get("/orders?limit=101").set(USER).expect(400);
+   });
+ 
++  it("searches orders by customer", async () => {
++    await ctx.orders.create({ customer: "Maria Souza", amountCents: 990 });
++    const res = await request(ctx.app).get("/orders?customer=souza").set(USER).expect(200);
++    expect(res.body).toMatchObject({ total: 1, totalPages: 1 });
++    expect(res.body.data[0].customer).toBe("Maria Souza");
++  });
++
++  it("filters orders by status", async () => {
++    const res = await request(ctx.app).get("/orders?status=paid").set(USER).expect(200);
++    expect(res.body).toMatchObject({ data: [], total: 0 });
++    await request(ctx.app).get("/orders?status=shipped").set(USER).expect(400);
++  });
++
+   it("gets an order by id", async () => {
+     const res = await request(ctx.app).get("/orders/7").set(USER).expect(200);
+     expect(res.body).toMatchObject({ id: 7, customer: "customer-7", amountCents: 700 });
+diff --git a/app/tests/integration/postgres-order-repository.test.ts b/app/tests/integration/postgres-order-repository.test.ts
+index bf3bdb0..f51703d 100644
+--- a/app/tests/integration/postgres-order-repository.test.ts
++++ b/app/tests/integration/postgres-order-repository.test.ts
+@@ -41,6 +41,21 @@ describe("PostgresOrderRepository", () => {
+     expect(items.map((order) => order.id)).toEqual([4, 5]);
+   });
+ 
++  it("filters by customer and status", async () => {
++    await repository.create({ customer: "Maria Souza", amountCents: 1 });
++    await repository.create({ customer: "Joao Souza", amountCents: 2 });
++    await repository.create({ customer: "Ana Lima", amountCents: 3 });
++    await pool.query("UPDATE orders SET status = 'paid' WHERE customer = 'Joao Souza'");
++
++    const bySurname = await repository.list(0, 10, { customer: "souza" });
++    expect(bySurname.items.map((order) => order.customer)).toEqual(["Maria Souza", "Joao Souza"]);
++    expect(bySurname.total).toBe(2);
++
++    const paid = await repository.list(0, 10, { customer: "souza", status: "paid" });
++    expect(paid.items.map((order) => order.customer)).toEqual(["Joao Souza"]);
++    expect(paid.total).toBe(1);
++  });
++
+   it("treats input as data, not SQL", async () => {
+     const customer = "x'); DROP TABLE orders; --";
+     const created = await repository.create({ customer, amountCents: 1 });
+diff --git a/app/tests/support/in-memory-order-repository.ts b/app/tests/support/in-memory-order-repository.ts
+index 41d13f0..7310c73 100644
+--- a/app/tests/support/in-memory-order-repository.ts
++++ b/app/tests/support/in-memory-order-repository.ts
+@@ -1,12 +1,20 @@
+ import type { OrderRepository } from "../../src/application/ports/order-repository.js";
+-import type { NewOrder, Order } from "../../src/domain/order.js";
++import type { NewOrder, Order, OrderFilter } from "../../src/domain/order.js";
+ 
+ export class InMemoryOrderRepository implements OrderRepository {
+   private readonly orders = new Map<number, Order>();
+   private nextId = 1;
+ 
+-  async list(offset: number, limit: number): Promise<{ items: Order[]; total: number }> {
+-    const all = [...this.orders.values()].sort((a, b) => a.id - b.id);
++  async list(
++    offset: number,
++    limit: number,
++    filter: OrderFilter = {},
++  ): Promise<{ items: Order[]; total: number }> {
++    const customer = filter.customer?.toLowerCase();
++    const all = [...this.orders.values()]
++      .filter((order) => !filter.status || order.status === filter.status)
++      .filter((order) => !customer || order.customer.toLowerCase().includes(customer))
++      .sort((a, b) => a.id - b.id);
+     return { items: all.slice(offset, offset + limit), total: all.length };
+   }
+ 

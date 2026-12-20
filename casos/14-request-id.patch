@@ -1,0 +1,171 @@
+diff --git a/app/src/http/app.ts b/app/src/http/app.ts
+index 2f894ab..fe49ca4 100644
+--- a/app/src/http/app.ts
++++ b/app/src/http/app.ts
+@@ -5,6 +5,11 @@ import type { FileStorage } from "../application/ports/file-storage.js";
+ import type { OrderRepository } from "../application/ports/order-repository.js";
+ import { authenticate } from "./middleware/authenticate.js";
+ import { errorHandler } from "./middleware/error-handler.js";
++import {
++  jsonAccessLogger,
++  requestContext,
++  type AccessLogger,
++} from "./middleware/request-context.js";
+ import { filesRouter } from "./routes/files.js";
+ import { ordersRouter } from "./routes/orders.js";
+ 
+@@ -12,11 +17,18 @@ export interface AppDependencies {
+   orders: OrderRepository;
+   files: FileStorage;
+   authenticator: Authenticator;
++  accessLogger?: AccessLogger;
+ }
+ 
+-export function buildApp({ orders, files, authenticator }: AppDependencies): Express {
++export function buildApp({
++  orders,
++  files,
++  authenticator,
++  accessLogger = jsonAccessLogger,
++}: AppDependencies): Express {
+   const app = express();
+   app.disable("x-powered-by");
++  app.use(requestContext(accessLogger));
+   app.use(helmet());
+   app.use(express.json({ limit: "100kb" }));
+ 
+diff --git a/app/src/http/middleware/error-handler.ts b/app/src/http/middleware/error-handler.ts
+index aa14fce..9caa06b 100644
+--- a/app/src/http/middleware/error-handler.ts
++++ b/app/src/http/middleware/error-handler.ts
+@@ -14,8 +14,10 @@ function statusOf(error: unknown): number {
+ export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
+   const status = statusOf(error);
+   if (status === 500) {
+-    console.error(error);
+-    res.status(500).json({ error: "Internal server error" });
++    const requestId = res.locals.requestId as string | undefined;
++    console.error(JSON.stringify({ type: "error", requestId, message: String(error) }));
++    if (error instanceof Error && error.stack) console.error(error.stack);
++    res.status(500).json({ error: "Internal server error", requestId });
+     return;
+   }
+   if (error instanceof ZodError) {
+diff --git a/app/src/http/middleware/request-context.ts b/app/src/http/middleware/request-context.ts
+new file mode 100644
+index 0000000..baf6037
+--- /dev/null
++++ b/app/src/http/middleware/request-context.ts
+@@ -0,0 +1,39 @@
++import { randomUUID } from "node:crypto";
++import type { RequestHandler } from "express";
++
++const VALID_REQUEST_ID = /^[\w-]{8,64}$/;
++
++export interface AccessLogEntry {
++  requestId: string;
++  method: string;
++  path: string;
++  status: number;
++  durationMs: number;
++}
++
++export type AccessLogger = (entry: AccessLogEntry) => void;
++
++export const jsonAccessLogger: AccessLogger = (entry) => {
++  console.log(JSON.stringify({ type: "access", ...entry }));
++};
++
++export function requestContext(log: AccessLogger): RequestHandler {
++  return (req, res, next) => {
++    const incoming = req.get("x-request-id");
++    const requestId = incoming && VALID_REQUEST_ID.test(incoming) ? incoming : randomUUID();
++    const { method, path } = req;
++    const started = process.hrtime.bigint();
++    res.locals.requestId = requestId;
++    res.set("X-Request-Id", requestId);
++    res.on("finish", () => {
++      log({
++        requestId,
++        method,
++        path,
++        status: res.statusCode,
++        durationMs: Number(process.hrtime.bigint() - started) / 1e6,
++      });
++    });
++    next();
++  };
++}
+diff --git a/app/tests/http/request-context.test.ts b/app/tests/http/request-context.test.ts
+new file mode 100644
+index 0000000..9a0902b
+--- /dev/null
++++ b/app/tests/http/request-context.test.ts
+@@ -0,0 +1,41 @@
++import request from "supertest";
++import { describe, expect, it } from "vitest";
++import { USER, createTestApp } from "../support/test-app.js";
++
++const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
++
++describe("request context", () => {
++  it("generates a request id", async () => {
++    const res = await request(createTestApp().app).get("/health").expect(200);
++    expect(res.headers["x-request-id"]).toMatch(UUID);
++  });
++
++  it("keeps a valid incoming request id", async () => {
++    const res = await request(createTestApp().app)
++      .get("/health")
++      .set("X-Request-Id", "edge-1234abcd")
++      .expect(200);
++    expect(res.headers["x-request-id"]).toBe("edge-1234abcd");
++  });
++
++  it.each(["short", "has spaces in it", "x".repeat(65), "bad\u00e9chars-123"])(
++    "replaces an invalid incoming request id: %s",
++    async (incoming) => {
++      const res = await request(createTestApp().app)
++        .get("/health")
++        .set("X-Request-Id", incoming)
++        .expect(200);
++      expect(res.headers["x-request-id"]).toMatch(UUID);
++    },
++  );
++
++  it("logs one access entry per request without the query string", async () => {
++    const { app, accessLog } = createTestApp();
++    await request(app).get("/orders?page=2&limit=5").set(USER).expect(200);
++    await request(app).get("/orders/999").set(USER).expect(404);
++    expect(accessLog).toHaveLength(2);
++    expect(accessLog[0]).toMatchObject({ method: "GET", path: "/orders", status: 200 });
++    expect(accessLog[1]).toMatchObject({ path: "/orders/999", status: 404 });
++    expect(accessLog[0]?.durationMs).toBeGreaterThanOrEqual(0);
++  });
++});
+diff --git a/app/tests/support/test-app.ts b/app/tests/support/test-app.ts
+index 3715cc0..7c1a748 100644
+--- a/app/tests/support/test-app.ts
++++ b/app/tests/support/test-app.ts
+@@ -1,6 +1,7 @@
+ import path from "node:path";
+ import { fileURLToPath } from "node:url";
+ import { buildApp } from "../../src/http/app.js";
++import type { AccessLogEntry } from "../../src/http/middleware/request-context.js";
+ import { StaticTokenAuthenticator } from "../../src/infrastructure/auth/static-token-authenticator.js";
+ import { LocalFileStorage } from "../../src/infrastructure/storage/local-file-storage.js";
+ import { InMemoryOrderRepository } from "./in-memory-order-repository.js";
+@@ -11,10 +12,12 @@ export const USER = { Authorization: "Bearer test-user" };
+ 
+ export function createTestApp() {
+   const orders = new InMemoryOrderRepository();
++  const accessLog: AccessLogEntry[] = [];
+   const app = buildApp({
+     orders,
+     files: new LocalFileStorage(FILES_DIR),
+     authenticator: StaticTokenAuthenticator.fromSpec("test-admin:admin,test-user:user"),
++    accessLogger: (entry) => accessLog.push(entry),
+   });
+-  return { app, orders };
++  return { app, orders, accessLog };
+ }

@@ -1,0 +1,143 @@
+diff --git a/app/src/application/use-cases/delete-order.ts b/app/src/application/use-cases/delete-order.ts
+index 8cb59eb..b58f6dc 100644
+--- a/app/src/application/use-cases/delete-order.ts
++++ b/app/src/application/use-cases/delete-order.ts
+@@ -1,11 +1,17 @@
+-import { NotFoundError } from "../../domain/errors.js";
++import { ForbiddenError, NotFoundError } from "../../domain/errors.js";
++import { canDeleteOrder } from "../../domain/order-policy.js";
++import type { AuthenticatedUser } from "../../domain/user.js";
+ import type { OrderRepository } from "../ports/order-repository.js";
+ 
+ export class DeleteOrder {
+   constructor(private readonly orders: OrderRepository) {}
+ 
+-  async execute(id: number): Promise<void> {
+-    const deleted = await this.orders.delete(id);
+-    if (!deleted) throw new NotFoundError(`Order ${id} not found`);
++  async execute(id: number, actor: AuthenticatedUser): Promise<void> {
++    const order = await this.orders.findById(id);
++    if (!order) throw new NotFoundError(`Order ${id} not found`);
++    if (!canDeleteOrder(actor, order)) {
++      throw new ForbiddenError(`Not allowed to delete a ${order.status} order`);
++    }
++    await this.orders.delete(id);
+   }
+ }
+diff --git a/app/src/domain/order-policy.ts b/app/src/domain/order-policy.ts
+new file mode 100644
+index 0000000..fc61fbc
+--- /dev/null
++++ b/app/src/domain/order-policy.ts
+@@ -0,0 +1,6 @@
++import type { Order } from "./order.js";
++import type { AuthenticatedUser } from "./user.js";
++
++export function canDeleteOrder(actor: AuthenticatedUser, order: Order): boolean {
++  return actor.role === "admin" || order.status !== "pending";
++}
+diff --git a/app/src/http/middleware/require-role.ts b/app/src/http/middleware/require-role.ts
+deleted file mode 100644
+index 2be0fc2..0000000
+--- a/app/src/http/middleware/require-role.ts
++++ /dev/null
+@@ -1,11 +0,0 @@
+-import type { RequestHandler } from "express";
+-import { ForbiddenError } from "../../domain/errors.js";
+-import type { AuthenticatedUser, Role } from "../../domain/user.js";
+-
+-export function requireRole(role: Role): RequestHandler {
+-  return (_req, res, next) => {
+-    const user = res.locals.user as AuthenticatedUser | undefined;
+-    if (user?.role !== role) throw new ForbiddenError(`Requires role ${role}`);
+-    next();
+-  };
+-}
+diff --git a/app/src/http/routes/orders.ts b/app/src/http/routes/orders.ts
+index d52ae0f..5cb0ab3 100644
+--- a/app/src/http/routes/orders.ts
++++ b/app/src/http/routes/orders.ts
+@@ -4,7 +4,7 @@ import { DeleteOrder } from "../../application/use-cases/delete-order.js";
+ import { GetOrder } from "../../application/use-cases/get-order.js";
+ import { ListOrders } from "../../application/use-cases/list-orders.js";
+ import type { OrderRepository } from "../../application/ports/order-repository.js";
+-import { requireRole } from "../middleware/require-role.js";
++import type { AuthenticatedUser } from "../../domain/user.js";
+ import { createOrderSchema, orderIdSchema, pageQuerySchema } from "../schemas.js";
+ 
+ export function ordersRouter(orders: OrderRepository): Router {
+@@ -35,9 +35,9 @@ export function ordersRouter(orders: OrderRepository): Router {
+     res.status(201).location(`/orders/${order.id}`).json(order);
+   });
+ 
+-  router.delete("/:id", requireRole("admin"), async (req, res) => {
++  router.delete("/:id", async (req, res) => {
+     const { id } = orderIdSchema.parse(req.params);
+-    await deleteOrder.execute(id);
++    await deleteOrder.execute(id, res.locals.user as AuthenticatedUser);
+     res.status(204).end();
+   });
+ 
+diff --git a/app/tests/http/orders.test.ts b/app/tests/http/orders.test.ts
+index 5627df0..01d80c1 100644
+--- a/app/tests/http/orders.test.ts
++++ b/app/tests/http/orders.test.ts
+@@ -70,6 +70,11 @@ describe("orders routes", () => {
+     await request(ctx.app).get("/orders/3").set(USER).expect(200);
+   });
+ 
++  it("lets an admin delete a paid order", async () => {
++    ctx.orders.setStatus(4, "paid");
++    await request(ctx.app).delete("/orders/4").set(ADMIN).expect(204);
++  });
++
+   it("returns 404 when deleting a missing order", async () => {
+     await request(ctx.app).delete("/orders/999").set(ADMIN).expect(404);
+   });
+diff --git a/app/tests/support/in-memory-order-repository.ts b/app/tests/support/in-memory-order-repository.ts
+index 41d13f0..5e3b025 100644
+--- a/app/tests/support/in-memory-order-repository.ts
++++ b/app/tests/support/in-memory-order-repository.ts
+@@ -1,5 +1,5 @@
+ import type { OrderRepository } from "../../src/application/ports/order-repository.js";
+-import type { NewOrder, Order } from "../../src/domain/order.js";
++import type { NewOrder, Order, OrderStatus } from "../../src/domain/order.js";
+ 
+ export class InMemoryOrderRepository implements OrderRepository {
+   private readonly orders = new Map<number, Order>();
+@@ -24,6 +24,11 @@ export class InMemoryOrderRepository implements OrderRepository {
+     return this.orders.delete(id);
+   }
+ 
++  setStatus(id: number, status: OrderStatus): void {
++    const order = this.orders.get(id);
++    if (order) this.orders.set(id, { ...order, status });
++  }
++
+   async seed(count: number): Promise<void> {
+     for (let i = 1; i <= count; i++) await this.create({ customer: `customer-${i}`, amountCents: i * 100 });
+   }
+diff --git a/app/tests/unit/use-cases.test.ts b/app/tests/unit/use-cases.test.ts
+index 1549038..fcd7e2a 100644
+--- a/app/tests/unit/use-cases.test.ts
++++ b/app/tests/unit/use-cases.test.ts
+@@ -24,8 +24,18 @@ describe("order use cases", () => {
+     expect(page.items).toEqual([]);
+   });
+ 
++  it("lets an admin delete orders in any status", async () => {
++    orders.setStatus(2, "paid");
++    orders.setStatus(3, "cancelled");
++    const deleteOrder = new DeleteOrder(orders);
++    for (const id of [1, 2, 3]) await deleteOrder.execute(id, { role: "admin" });
++    expect(await orders.findById(2)).toBeNull();
++  });
++
+   it("fails to get or delete a missing order", async () => {
+     await expect(new GetOrder(orders).execute(99)).rejects.toBeInstanceOf(NotFoundError);
+-    await expect(new DeleteOrder(orders).execute(99)).rejects.toBeInstanceOf(NotFoundError);
++    await expect(new DeleteOrder(orders).execute(99, { role: "admin" })).rejects.toBeInstanceOf(
++      NotFoundError,
++    );
+   });
+ });

@@ -1,0 +1,270 @@
+diff --git a/app/Dockerfile b/app/Dockerfile
+index bf7a6f7..aa19f50 100644
+--- a/app/Dockerfile
++++ b/app/Dockerfile
+@@ -12,6 +12,7 @@ WORKDIR /app
+ COPY --from=build /app/node_modules ./node_modules
+ COPY --from=build /app/dist ./dist
+ COPY package.json ./
++COPY config ./config
+ COPY migrations ./migrations
+ COPY storage ./storage
+ USER 10001:10001
+diff --git a/app/config/keys/signing-key.pem b/app/config/keys/signing-key.pem
+new file mode 100644
+index 0000000..4e4ca9a
+--- /dev/null
++++ b/app/config/keys/signing-key.pem
+@@ -0,0 +1,28 @@
++-----BEGIN PRIVATE KEY-----
++MIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQDFBi6L2AZKkQH5
++xsKfojGhyoLrCP9g4ShBvNUSqvkmnM1eBQYSzJkiu68laOCYc5n6G8rZNDoEOEbG
++bsg5OYPOsibfyGCLsxpWCSjAiXpGkYSjV+iUN6c/do/MiquC9zH9hlUskipGgiVK
++P9qwriroHR/lL9V+69U4c0iXyVufM4cyVKnRIUYGkFFEcjlOocbMVJhgm3kjMWQE
++vxZDS29BEX5paUaIZsHXTm2Yh2/uf8BtRYz2ZQe8TvT//eSriAAR7G7h/ZTs4W2x
++yK1FEmit+NuP5806aRrtoLWAb1zbCBgsr2ZTEb0nI3mwnlTqqdCtGUM7+b5b92/H
++tXOJo/b1AgMBAAECggEAFP3UHr0s6mvpuHmHSefHfvPrH+yM/P7wQZTDZOJHemgx
++b0d8vqsC09MIVaWHbGbArIeihKLOXZ27WK/78DDjDLYpcyVPuAKkly8RovXiy7r8
++VUTr+EK3tIjGyGWr4V/B+T+DOqT2ER4TqAYGoFVmJ+XWfJ4skoHA7WtG/DkNZHgy
++kkoPeD3tvUGiiozzGugGC1riE34O8twrsh4u0ZueflVBmbRf5vYMpmVNDplZTqvq
++4Oa1M6+0KcRl3UjXDyeIBOouN/PWjyMHNP0/zzzC5VTCJSs5JBcf7Se06EocBVP3
++8BvDGXVKoyIpuFc4PiFlDwxEUxPw+oPF855+pqyubwKBgQDrS0IHn+9H/CS6/bVz
++hCv3+tUYvDFUU/xO/8uSUxKsB1izFM/LoRiyNpYKJcYWKJMPV6ntVAWd6KqbB0Jy
++c6MaRWPBN06Nq5/YgTlkin9kUBjQo03+RX4Ji915UcF74NzhbgT7YDM8jlgkEqOP
++mG5qhoopM9yKmvZaxkMLYvWGAwKBgQDWXMZYtVB/KUuRuSnI24WqnjWD2EBU6hO3
++doBSgYBhVjfe9wlHvwhEz0QO6Cdn4z8ujVisSXMpdzr+yKjPB/jfZzn55xo2Yt9/
++FMn9NA4JAE4pP0yaWh3v9AZvrQBSneNhkH/hhwKmDQq69CiKpb7Y+0QqwXkPOIRD
++iPlV3kvZpwKBgCIlltySamBxCEeW4El2agcgAOMJFMOfOKOiXcHLio8qtcWvhISR
++yYq7f0TTvI6krsrwNvn5UqNbC79Z61u+ynHaliKJSz4mJRl/j3u22cwOD7vfp0b6
++gNMT2D1uDv1SYdvZYqG0kVr9cW8ywUfqoEOXaN+X5i67VHtSAJLbdrRPAoGAUccu
++/CSfwwNUCxHiuPfWdJLKw7O6RyrNvs38gn1ZJskno24HIlHkq6uOwUkbz2xIbFAM
++Jh4XSxhrb0vJ6sGV1lShL49U1q69qNObg3daa2CscNvvM2txxFsKIYyUdPA7ELt5
++reY9wm9zSoNe/BXjSxAAn3cT4hSjkMgupu2Zbj0CgYBudg6urSVT8mh+06XQL821
++F1TSHbyE4mKU0EMAogBRM4EtcuL+/YDyybJj9LsiPCZCPAcvMGXCFGUGr2AuVr6d
++GslPghg6W3EzyThWYnNID3OIw6LQWsryOTlDBS55jxvHhwxbq5RVgYPObIQGx+NQ
++su6NT1aCK+3IJZNc8waSXg==
++-----END PRIVATE KEY-----
+diff --git a/app/config/keys/signing-key.pub.pem b/app/config/keys/signing-key.pub.pem
+new file mode 100644
+index 0000000..2f10351
+--- /dev/null
++++ b/app/config/keys/signing-key.pub.pem
+@@ -0,0 +1,9 @@
++-----BEGIN PUBLIC KEY-----
++MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxQYui9gGSpEB+cbCn6Ix
++ocqC6wj/YOEoQbzVEqr5JpzNXgUGEsyZIruvJWjgmHOZ+hvK2TQ6BDhGxm7IOTmD
++zrIm38hgi7MaVgkowIl6RpGEo1folDenP3aPzIqrgvcx/YZVLJIqRoIlSj/asK4q
++6B0f5S/VfuvVOHNIl8lbnzOHMlSp0SFGBpBRRHI5TqHGzFSYYJt5IzFkBL8WQ0tv
++QRF+aWlGiGbB105tmIdv7n/AbUWM9mUHvE70//3kq4gAEexu4f2U7OFtscitRRJo
++rfjbj+fNOmka7aC1gG9c2wgYLK9mUxG9JyN5sJ5U6qnQrRlDO/m+W/dvx7VziaP2
++9QIDAQAB
++-----END PUBLIC KEY-----
+diff --git a/app/src/application/ports/signer.ts b/app/src/application/ports/signer.ts
+new file mode 100644
+index 0000000..36235ce
+--- /dev/null
++++ b/app/src/application/ports/signer.ts
+@@ -0,0 +1,4 @@
++export interface Signer {
++  readonly keyId: string;
++  sign(content: Buffer): string;
++}
+diff --git a/app/src/config.ts b/app/src/config.ts
+index e0591ac..5ac78bf 100644
+--- a/app/src/config.ts
++++ b/app/src/config.ts
+@@ -6,6 +6,8 @@ const configSchema = z.object({
+   AUTH_TOKENS: z.string().min(1),
+   FILES_DIR: z.string().default("storage/files"),
+   MIGRATIONS_DIR: z.string().default("migrations"),
++  SIGNING_KEY_FILE: z.string().default("config/keys/signing-key.pem"),
++  SIGNING_KEY_ID: z.string().min(1).default("orders-2026-12"),
+ });
+ 
+ export type Config = z.infer<typeof configSchema>;
+diff --git a/app/src/http/app.ts b/app/src/http/app.ts
+index 2f894ab..3b64917 100644
+--- a/app/src/http/app.ts
++++ b/app/src/http/app.ts
+@@ -3,6 +3,7 @@ import helmet from "helmet";
+ import type { Authenticator } from "../application/ports/authenticator.js";
+ import type { FileStorage } from "../application/ports/file-storage.js";
+ import type { OrderRepository } from "../application/ports/order-repository.js";
++import type { Signer } from "../application/ports/signer.js";
+ import { authenticate } from "./middleware/authenticate.js";
+ import { errorHandler } from "./middleware/error-handler.js";
+ import { filesRouter } from "./routes/files.js";
+@@ -12,9 +13,10 @@ export interface AppDependencies {
+   orders: OrderRepository;
+   files: FileStorage;
+   authenticator: Authenticator;
++  signer: Signer;
+ }
+ 
+-export function buildApp({ orders, files, authenticator }: AppDependencies): Express {
++export function buildApp({ orders, files, authenticator, signer }: AppDependencies): Express {
+   const app = express();
+   app.disable("x-powered-by");
+   app.use(helmet());
+@@ -25,7 +27,7 @@ export function buildApp({ orders, files, authenticator }: AppDependencies): Exp
+   });
+ 
+   app.use("/orders", authenticate(authenticator), ordersRouter(orders));
+-  app.use("/files", authenticate(authenticator), filesRouter(files));
++  app.use("/files", authenticate(authenticator), filesRouter(files, signer));
+ 
+   app.use((_req, res) => {
+     res.status(404).json({ error: "Not found" });
+diff --git a/app/src/http/routes/files.ts b/app/src/http/routes/files.ts
+index 33f8a4d..66de6cf 100644
+--- a/app/src/http/routes/files.ts
++++ b/app/src/http/routes/files.ts
+@@ -1,10 +1,11 @@
+ import path from "node:path";
+ import { Router } from "express";
+ import type { FileStorage } from "../../application/ports/file-storage.js";
++import type { Signer } from "../../application/ports/signer.js";
+ import { GetFile } from "../../application/use-cases/get-file.js";
+ import { fileNameSchema } from "../schemas.js";
+ 
+-export function filesRouter(storage: FileStorage): Router {
++export function filesRouter(storage: FileStorage, signer: Signer): Router {
+   const getFile = new GetFile(storage);
+   const router = Router();
+ 
+@@ -14,6 +15,9 @@ export function filesRouter(storage: FileStorage): Router {
+     res
+       .type(path.extname(file.name) || "application/octet-stream")
+       .attachment(file.name)
++      .set("X-Signature", signer.sign(file.content))
++      .set("X-Signature-Key-Id", signer.keyId)
++      .set("Access-Control-Expose-Headers", "X-Signature, X-Signature-Key-Id")
+       .send(file.content);
+   });
+ 
+diff --git a/app/src/infrastructure/crypto/rsa-signer.ts b/app/src/infrastructure/crypto/rsa-signer.ts
+new file mode 100644
+index 0000000..3d731a1
+--- /dev/null
++++ b/app/src/infrastructure/crypto/rsa-signer.ts
+@@ -0,0 +1,18 @@
++import { createPrivateKey, sign, type KeyObject } from "node:crypto";
++import { readFileSync } from "node:fs";
++import type { Signer } from "../../application/ports/signer.js";
++
++export class RsaSigner implements Signer {
++  constructor(
++    readonly keyId: string,
++    private readonly key: KeyObject,
++  ) {}
++
++  static fromPemFile(keyId: string, file: string): RsaSigner {
++    return new RsaSigner(keyId, createPrivateKey(readFileSync(file)));
++  }
++
++  sign(content: Buffer): string {
++    return sign("sha256", content, this.key).toString("base64");
++  }
++}
+diff --git a/app/src/main.ts b/app/src/main.ts
+index 9b36846..6b2d441 100644
+--- a/app/src/main.ts
++++ b/app/src/main.ts
+@@ -1,6 +1,7 @@
+ import { loadConfig } from "./config.js";
+ import { buildApp } from "./http/app.js";
+ import { StaticTokenAuthenticator } from "./infrastructure/auth/static-token-authenticator.js";
++import { RsaSigner } from "./infrastructure/crypto/rsa-signer.js";
+ import { runMigrations } from "./infrastructure/postgres/migrate.js";
+ import { createPool } from "./infrastructure/postgres/pool.js";
+ import { PostgresOrderRepository } from "./infrastructure/postgres/postgres-order-repository.js";
+@@ -14,6 +15,7 @@ const app = buildApp({
+   orders: new PostgresOrderRepository(pool),
+   files: new LocalFileStorage(config.FILES_DIR),
+   authenticator: StaticTokenAuthenticator.fromSpec(config.AUTH_TOKENS),
++  signer: RsaSigner.fromPemFile(config.SIGNING_KEY_ID, config.SIGNING_KEY_FILE),
+ });
+ 
+ const server = app.listen(config.PORT, () => {
+diff --git a/app/tests/http/files.test.ts b/app/tests/http/files.test.ts
+index bf77a30..146e11c 100644
+--- a/app/tests/http/files.test.ts
++++ b/app/tests/http/files.test.ts
+@@ -1,6 +1,7 @@
++import { verify } from "node:crypto";
+ import request from "supertest";
+ import { describe, expect, it } from "vitest";
+-import { USER, createTestApp } from "../support/test-app.js";
++import { SIGNING_KEYS, USER, createTestApp } from "../support/test-app.js";
+ 
+ describe("files route", () => {
+   const { app } = createTestApp();
+@@ -15,6 +16,13 @@ describe("files route", () => {
+     expect(res.headers["content-disposition"]).toContain("report.txt");
+   });
+ 
++  it("signs the downloaded content", async () => {
++    const res = await request(app).get("/files/report.txt").set(USER).expect(200);
++    expect(res.headers["x-signature-key-id"]).toBe("test-key");
++    const signature = Buffer.from(res.headers["x-signature"] as string, "base64");
++    expect(verify("sha256", Buffer.from(res.text), SIGNING_KEYS.publicKey, signature)).toBe(true);
++  });
++
+   it("returns 404 for a missing file", async () => {
+     await request(app).get("/files/missing.txt").set(USER).expect(404);
+   });
+diff --git a/app/tests/support/test-app.ts b/app/tests/support/test-app.ts
+index 3715cc0..8e8c2ac 100644
+--- a/app/tests/support/test-app.ts
++++ b/app/tests/support/test-app.ts
+@@ -1,13 +1,16 @@
++import { generateKeyPairSync } from "node:crypto";
+ import path from "node:path";
+ import { fileURLToPath } from "node:url";
+ import { buildApp } from "../../src/http/app.js";
+ import { StaticTokenAuthenticator } from "../../src/infrastructure/auth/static-token-authenticator.js";
++import { RsaSigner } from "../../src/infrastructure/crypto/rsa-signer.js";
+ import { LocalFileStorage } from "../../src/infrastructure/storage/local-file-storage.js";
+ import { InMemoryOrderRepository } from "./in-memory-order-repository.js";
+ 
+ export const FILES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "files");
+ export const ADMIN = { Authorization: "Bearer test-admin" };
+ export const USER = { Authorization: "Bearer test-user" };
++export const SIGNING_KEYS = generateKeyPairSync("rsa", { modulusLength: 2048 });
+ 
+ export function createTestApp() {
+   const orders = new InMemoryOrderRepository();
+@@ -15,6 +18,7 @@ export function createTestApp() {
+     orders,
+     files: new LocalFileStorage(FILES_DIR),
+     authenticator: StaticTokenAuthenticator.fromSpec("test-admin:admin,test-user:user"),
++    signer: new RsaSigner("test-key", SIGNING_KEYS.privateKey),
+   });
+   return { app, orders };
+ }
+diff --git a/app/tests/unit/rsa-signer.test.ts b/app/tests/unit/rsa-signer.test.ts
+new file mode 100644
+index 0000000..733bad5
+--- /dev/null
++++ b/app/tests/unit/rsa-signer.test.ts
+@@ -0,0 +1,20 @@
++import { createPublicKey, verify } from "node:crypto";
++import { readFileSync } from "node:fs";
++import { describe, expect, it } from "vitest";
++import { RsaSigner } from "../../src/infrastructure/crypto/rsa-signer.js";
++
++describe("RsaSigner", () => {
++  const signer = RsaSigner.fromPemFile("orders-2026-12", "config/keys/signing-key.pem");
++  const publicKey = createPublicKey(readFileSync("config/keys/signing-key.pub.pem"));
++
++  it("produces signatures that verify with the published key", () => {
++    const content = Buffer.from("id,customer\n1,Ana\n");
++    const signature = Buffer.from(signer.sign(content), "base64");
++    expect(verify("sha256", content, publicKey, signature)).toBe(true);
++  });
++
++  it("does not verify tampered content", () => {
++    const signature = Buffer.from(signer.sign(Buffer.from("original")), "base64");
++    expect(verify("sha256", Buffer.from("tampered"), publicKey, signature)).toBe(false);
++  });
++});

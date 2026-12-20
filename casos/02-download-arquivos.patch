@@ -1,0 +1,169 @@
+diff --git a/app/src/application/ports/file-storage.ts b/app/src/application/ports/file-storage.ts
+index 0b5b070..c031864 100644
+--- a/app/src/application/ports/file-storage.ts
++++ b/app/src/application/ports/file-storage.ts
+@@ -4,5 +4,5 @@ export interface StoredFile {
+ }
+ 
+ export interface FileStorage {
+-  read(name: string): Promise<StoredFile | null>;
++  read(segments: readonly string[]): Promise<StoredFile | null>;
+ }
+diff --git a/app/src/application/use-cases/get-file.ts b/app/src/application/use-cases/get-file.ts
+index 2fe12ef..e944de9 100644
+--- a/app/src/application/use-cases/get-file.ts
++++ b/app/src/application/use-cases/get-file.ts
+@@ -4,9 +4,9 @@ import type { FileStorage, StoredFile } from "../ports/file-storage.js";
+ export class GetFile {
+   constructor(private readonly storage: FileStorage) {}
+ 
+-  async execute(name: string): Promise<StoredFile> {
+-    const file = await this.storage.read(name);
+-    if (!file) throw new NotFoundError(`File ${name} not found`);
++  async execute(segments: readonly string[]): Promise<StoredFile> {
++    const file = await this.storage.read(segments);
++    if (!file) throw new NotFoundError(`File ${segments.join("/")} not found`);
+     return file;
+   }
+ }
+diff --git a/app/src/http/routes/files.ts b/app/src/http/routes/files.ts
+index 33f8a4d..996da64 100644
+--- a/app/src/http/routes/files.ts
++++ b/app/src/http/routes/files.ts
+@@ -2,15 +2,15 @@ import path from "node:path";
+ import { Router } from "express";
+ import type { FileStorage } from "../../application/ports/file-storage.js";
+ import { GetFile } from "../../application/use-cases/get-file.js";
+-import { fileNameSchema } from "../schemas.js";
++import { filePathSchema } from "../schemas.js";
+ 
+ export function filesRouter(storage: FileStorage): Router {
+   const getFile = new GetFile(storage);
+   const router = Router();
+ 
+-  router.get("/:name", async (req, res) => {
+-    const { name } = fileNameSchema.parse(req.params);
+-    const file = await getFile.execute(name);
++  router.get("/*path", async (req, res) => {
++    const { path: segments } = filePathSchema.parse(req.params);
++    const file = await getFile.execute(segments);
+     res
+       .type(path.extname(file.name) || "application/octet-stream")
+       .attachment(file.name)
+diff --git a/app/src/http/schemas.ts b/app/src/http/schemas.ts
+index f8dcbac..7d09d4e 100644
+--- a/app/src/http/schemas.ts
++++ b/app/src/http/schemas.ts
+@@ -14,6 +14,6 @@ export const createOrderSchema = z.object({
+   amountCents: z.number().int().positive().max(100_000_000),
+ });
+ 
+-export const fileNameSchema = z.object({
+-  name: z.string().min(1).max(255),
++export const filePathSchema = z.object({
++  path: z.array(z.string().min(1).max(255)).min(1).max(8),
+ });
+diff --git a/app/src/infrastructure/storage/local-file-storage.ts b/app/src/infrastructure/storage/local-file-storage.ts
+index 70dc838..573496a 100644
+--- a/app/src/infrastructure/storage/local-file-storage.ts
++++ b/app/src/infrastructure/storage/local-file-storage.ts
+@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
+ import path from "node:path";
+ import type { FileStorage, StoredFile } from "../../application/ports/file-storage.js";
+ 
+-const SAFE_NAME = /^[\w-]+(\.[\w-]+)*$/;
++const SAFE_SEGMENT = /^[\w.-]+$/;
+ 
+ export class LocalFileStorage implements FileStorage {
+   private readonly root: string;
+@@ -11,20 +11,17 @@ export class LocalFileStorage implements FileStorage {
+     this.root = path.resolve(root);
+   }
+ 
+-  async read(name: string): Promise<StoredFile | null> {
+-    const filePath = this.resolve(name);
+-    if (!filePath) return null;
++  async read(segments: readonly string[]): Promise<StoredFile | null> {
++    if (segments.length === 0 || !segments.every((segment) => SAFE_SEGMENT.test(segment))) {
++      return null;
++    }
++    const filePath = path.join(this.root, ...segments);
+     try {
+-      return { name, content: await readFile(filePath) };
++      return { name: path.basename(filePath), content: await readFile(filePath) };
+     } catch (error) {
+-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
++      const code = (error as NodeJS.ErrnoException).code;
++      if (code === "ENOENT" || code === "EISDIR") return null;
+       throw error;
+     }
+   }
+-
+-  private resolve(name: string): string | null {
+-    if (!SAFE_NAME.test(name)) return null;
+-    const filePath = path.resolve(this.root, name);
+-    return path.dirname(filePath) === this.root ? filePath : null;
+-  }
+ }
+diff --git a/app/tests/http/files.test.ts b/app/tests/http/files.test.ts
+index bf77a30..158b9a9 100644
+--- a/app/tests/http/files.test.ts
++++ b/app/tests/http/files.test.ts
+@@ -15,6 +15,12 @@ describe("files route", () => {
+     expect(res.headers["content-disposition"]).toContain("report.txt");
+   });
+ 
++  it("downloads a file from a nested folder", async () => {
++    const res = await request(app).get("/files/exports/2026-12/orders.csv").set(USER).expect(200);
++    expect(res.headers["content-type"]).toContain("text/csv");
++    expect(res.headers["content-disposition"]).toContain("orders.csv");
++  });
++
+   it("returns 404 for a missing file", async () => {
+     await request(app).get("/files/missing.txt").set(USER).expect(404);
+   });
+diff --git a/app/tests/support/files/exports/2026-12/orders.csv b/app/tests/support/files/exports/2026-12/orders.csv
+new file mode 100644
+index 0000000..895c100
+--- /dev/null
++++ b/app/tests/support/files/exports/2026-12/orders.csv
+@@ -0,0 +1,2 @@
++id,customer,amount_cents
++1,Ana,1500
+diff --git a/app/tests/unit/local-file-storage.test.ts b/app/tests/unit/local-file-storage.test.ts
+index 6f773c9..3c8108c 100644
+--- a/app/tests/unit/local-file-storage.test.ts
++++ b/app/tests/unit/local-file-storage.test.ts
+@@ -6,18 +6,25 @@ describe("LocalFileStorage", () => {
+   const storage = new LocalFileStorage(FILES_DIR);
+ 
+   it("reads a file from its root", async () => {
+-    const file = await storage.read("report.txt");
++    const file = await storage.read(["report.txt"]);
+     expect(file?.content.toString().trim()).toBe("hello");
+   });
+ 
+-  it.each(["../outside.txt", "..", "sub/report.txt", "..\\outside.txt", "%2e%2e/outside.txt"])(
+-    "rejects %s",
+-    async (name) => {
+-      expect(await storage.read(name)).toBeNull();
++  it("reads a file from a nested folder", async () => {
++    const file = await storage.read(["exports", "2026-12", "orders.csv"]);
++    expect(file?.name).toBe("orders.csv");
++    expect(file?.content.toString()).toContain("id,customer,amount_cents");
++  });
++
++  it.each([[[]], [["../outside.txt"]], [["exports/2026-12"]], [["..\\outside.txt"]], [["%2e%2e"]]])(
++    "rejects %j",
++    async (segments) => {
++      expect(await storage.read(segments)).toBeNull();
+     },
+   );
+ 
+-  it("returns null for a missing file", async () => {
+-    expect(await storage.read("missing.txt")).toBeNull();
++  it("returns null for a missing file or a folder", async () => {
++    expect(await storage.read(["missing.txt"])).toBeNull();
++    expect(await storage.read(["exports"])).toBeNull();
+   });
+ });

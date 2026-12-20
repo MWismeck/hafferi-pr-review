@@ -1,0 +1,296 @@
+diff --git a/app/package-lock.json b/app/package-lock.json
+index 952b495..b8715cb 100644
+--- a/app/package-lock.json
++++ b/app/package-lock.json
+@@ -10,6 +10,7 @@
+       "dependencies": {
+         "express": "^5.3.0",
+         "helmet": "^8.3.1",
++        "moment": "2.29.3",
+         "pg": "^8.23.1",
+         "zod": "^4.6.7"
+       },
+@@ -3359,6 +3360,15 @@
+         "node": "*"
+       }
+     },
++    "node_modules/moment": {
++      "version": "2.29.3",
++      "resolved": "https://registry.npmjs.org/moment/-/moment-2.29.3.tgz",
++      "integrity": "sha512-c6YRvhEo//6T2Jz/vVtYzqBzwvPT95JBQ+smCytzf7c50oMZRsR/a4w88aD34I+/QVSfnoAnSBFPJHItlOMJVw==",
++      "license": "MIT",
++      "engines": {
++        "node": "*"
++      }
++    },
+     "node_modules/ms": {
+       "version": "2.1.3",
+       "resolved": "https://registry.npmjs.org/ms/-/ms-2.1.3.tgz",
+diff --git a/app/package.json b/app/package.json
+index 6e7e7fb..e769ad2 100644
+--- a/app/package.json
++++ b/app/package.json
+@@ -17,6 +17,7 @@
+   "dependencies": {
+     "express": "^5.3.0",
+     "helmet": "^8.3.1",
++    "moment": "2.29.3",
+     "pg": "^8.23.1",
+     "zod": "^4.6.7"
+   },
+diff --git a/app/src/application/ports/order-repository.ts b/app/src/application/ports/order-repository.ts
+index c6afeb7..02ec41a 100644
+--- a/app/src/application/ports/order-repository.ts
++++ b/app/src/application/ports/order-repository.ts
+@@ -1,8 +1,10 @@
+ import type { NewOrder, Order } from "../../domain/order.js";
++import type { DailyTotal, DateRange } from "../../domain/report.js";
+ 
+ export interface OrderRepository {
+   list(offset: number, limit: number): Promise<{ items: Order[]; total: number }>;
+   findById(id: number): Promise<Order | null>;
++  dailyTotals(range: DateRange): Promise<DailyTotal[]>;
+   create(order: NewOrder): Promise<Order>;
+   delete(id: number): Promise<boolean>;
+ }
+diff --git a/app/src/application/use-cases/daily-report.ts b/app/src/application/use-cases/daily-report.ts
+new file mode 100644
+index 0000000..b922bcc
+--- /dev/null
++++ b/app/src/application/use-cases/daily-report.ts
+@@ -0,0 +1,17 @@
++import { InvalidInputError } from "../../domain/errors.js";
++import type { DailyTotal, DateRange } from "../../domain/report.js";
++import type { OrderRepository } from "../ports/order-repository.js";
++
++const MAX_DAYS = 92;
++const DAY_MS = 24 * 60 * 60 * 1000;
++
++export class DailyReport {
++  constructor(private readonly orders: OrderRepository) {}
++
++  execute(range: DateRange): Promise<DailyTotal[]> {
++    const days = (range.to.getTime() - range.from.getTime()) / DAY_MS;
++    if (days < 0) throw new InvalidInputError("from must not be after to");
++    if (days >= MAX_DAYS) throw new InvalidInputError(`Range is limited to ${MAX_DAYS} days`);
++    return this.orders.dailyTotals(range);
++  }
++}
+diff --git a/app/src/domain/errors.ts b/app/src/domain/errors.ts
+index bb5c222..c2771e9 100644
+--- a/app/src/domain/errors.ts
++++ b/app/src/domain/errors.ts
+@@ -7,6 +7,8 @@ export class DomainError extends Error {
+ 
+ export class NotFoundError extends DomainError {}
+ 
++export class InvalidInputError extends DomainError {}
++
+ export class ForbiddenError extends DomainError {}
+ 
+ export class UnauthorizedError extends DomainError {}
+diff --git a/app/src/domain/report.ts b/app/src/domain/report.ts
+new file mode 100644
+index 0000000..5a3779b
+--- /dev/null
++++ b/app/src/domain/report.ts
+@@ -0,0 +1,10 @@
++export interface DailyTotal {
++  day: string;
++  orders: number;
++  amountCents: number;
++}
++
++export interface DateRange {
++  from: Date;
++  to: Date;
++}
+diff --git a/app/src/http/dates.ts b/app/src/http/dates.ts
+new file mode 100644
+index 0000000..410e4c5
+--- /dev/null
++++ b/app/src/http/dates.ts
+@@ -0,0 +1,8 @@
++import moment from "moment";
++import { InvalidInputError } from "../domain/errors.js";
++
++export function parseDay(value: unknown, field: string): Date {
++  const date = typeof value === "string" ? moment.utc(value) : null;
++  if (!date?.isValid()) throw new InvalidInputError(`${field} must be a valid date`);
++  return date.startOf("day").toDate();
++}
+diff --git a/app/src/http/middleware/error-handler.ts b/app/src/http/middleware/error-handler.ts
+index aa14fce..106e868 100644
+--- a/app/src/http/middleware/error-handler.ts
++++ b/app/src/http/middleware/error-handler.ts
+@@ -1,9 +1,14 @@
+ import type { ErrorRequestHandler } from "express";
+ import { ZodError } from "zod";
+-import { ForbiddenError, NotFoundError, UnauthorizedError } from "../../domain/errors.js";
++import {
++  ForbiddenError,
++  InvalidInputError,
++  NotFoundError,
++  UnauthorizedError,
++} from "../../domain/errors.js";
+ 
+ function statusOf(error: unknown): number {
+-  if (error instanceof ZodError) return 400;
++  if (error instanceof ZodError || error instanceof InvalidInputError) return 400;
+   if (error instanceof UnauthorizedError) return 401;
+   if (error instanceof ForbiddenError) return 403;
+   if (error instanceof NotFoundError) return 404;
+diff --git a/app/src/http/routes/orders.ts b/app/src/http/routes/orders.ts
+index d52ae0f..277584d 100644
+--- a/app/src/http/routes/orders.ts
++++ b/app/src/http/routes/orders.ts
+@@ -1,9 +1,11 @@
+ import { Router } from "express";
+ import { CreateOrder } from "../../application/use-cases/create-order.js";
++import { DailyReport } from "../../application/use-cases/daily-report.js";
+ import { DeleteOrder } from "../../application/use-cases/delete-order.js";
+ import { GetOrder } from "../../application/use-cases/get-order.js";
+ import { ListOrders } from "../../application/use-cases/list-orders.js";
+ import type { OrderRepository } from "../../application/ports/order-repository.js";
++import { parseDay } from "../dates.js";
+ import { requireRole } from "../middleware/require-role.js";
+ import { createOrderSchema, orderIdSchema, pageQuerySchema } from "../schemas.js";
+ 
+@@ -12,6 +14,7 @@ export function ordersRouter(orders: OrderRepository): Router {
+   const getOrder = new GetOrder(orders);
+   const createOrder = new CreateOrder(orders);
+   const deleteOrder = new DeleteOrder(orders);
++  const dailyReport = new DailyReport(orders);
+   const router = Router();
+ 
+   router.get("/", async (req, res) => {
+@@ -25,6 +28,12 @@ export function ordersRouter(orders: OrderRepository): Router {
+     });
+   });
+ 
++  router.get("/report", async (req, res) => {
++    const from = parseDay(req.query.from, "from");
++    const to = parseDay(req.query.to, "to");
++    res.json({ data: await dailyReport.execute({ from, to }) });
++  });
++
+   router.get("/:id", async (req, res) => {
+     const { id } = orderIdSchema.parse(req.params);
+     res.json(await getOrder.execute(id));
+diff --git a/app/src/infrastructure/postgres/postgres-order-repository.ts b/app/src/infrastructure/postgres/postgres-order-repository.ts
+index 4ffefb0..6759ef6 100644
+--- a/app/src/infrastructure/postgres/postgres-order-repository.ts
++++ b/app/src/infrastructure/postgres/postgres-order-repository.ts
+@@ -1,6 +1,7 @@
+ import type pg from "pg";
+ import type { OrderRepository } from "../../application/ports/order-repository.js";
+ import type { NewOrder, Order, OrderStatus } from "../../domain/order.js";
++import type { DailyTotal, DateRange } from "../../domain/report.js";
+ 
+ interface OrderRow {
+   id: number;
+@@ -45,6 +46,24 @@ export class PostgresOrderRepository implements OrderRepository {
+     return row ? toOrder(row) : null;
+   }
+ 
++  async dailyTotals({ from, to }: DateRange): Promise<DailyTotal[]> {
++    const result = await this.pool.query<{ day: string; orders: number; amount_cents: string }>(
++      `SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
++              count(*)::int AS orders,
++              sum(amount_cents) AS amount_cents
++         FROM orders
++        WHERE created_at >= $1 AND created_at < $2::timestamptz + interval '1 day'
++        GROUP BY day
++        ORDER BY day`,
++      [from, to],
++    );
++    return result.rows.map((row) => ({
++      day: row.day,
++      orders: row.orders,
++      amountCents: Number(row.amount_cents),
++    }));
++  }
++
+   async create(order: NewOrder): Promise<Order> {
+     const result = await this.pool.query<OrderRow>(
+       `INSERT INTO orders (customer, amount_cents) VALUES ($1, $2) RETURNING ${COLUMNS}`,
+diff --git a/app/tests/http/orders.test.ts b/app/tests/http/orders.test.ts
+index 5627df0..32142d7 100644
+--- a/app/tests/http/orders.test.ts
++++ b/app/tests/http/orders.test.ts
+@@ -31,6 +31,21 @@ describe("orders routes", () => {
+     await request(ctx.app).get("/orders?limit=101").set(USER).expect(400);
+   });
+ 
++  it("reports daily totals for a date range", async () => {
++    const today = new Date().toISOString().slice(0, 10);
++    const res = await request(ctx.app)
++      .get(`/orders/report?from=${today}&to=${today}`)
++      .set(USER)
++      .expect(200);
++    expect(res.body.data).toEqual([{ day: today, orders: 25, amountCents: 32500 }]);
++  });
++
++  it("rejects an invalid report range", async () => {
++    await request(ctx.app).get("/orders/report?from=yesterday&to=2026-12-01").set(USER).expect(400);
++    await request(ctx.app).get("/orders/report?from=2026-12-10&to=2026-12-01").set(USER).expect(400);
++    await request(ctx.app).get("/orders/report?from=2026-01-01&to=2026-12-01").set(USER).expect(400);
++  });
++
+   it("gets an order by id", async () => {
+     const res = await request(ctx.app).get("/orders/7").set(USER).expect(200);
+     expect(res.body).toMatchObject({ id: 7, customer: "customer-7", amountCents: 700 });
+diff --git a/app/tests/integration/postgres-order-repository.test.ts b/app/tests/integration/postgres-order-repository.test.ts
+index bf3bdb0..21dbe6c 100644
+--- a/app/tests/integration/postgres-order-repository.test.ts
++++ b/app/tests/integration/postgres-order-repository.test.ts
+@@ -41,6 +41,18 @@ describe("PostgresOrderRepository", () => {
+     expect(items.map((order) => order.id)).toEqual([4, 5]);
+   });
+ 
++  it("sums orders per day", async () => {
++    await repository.create({ customer: "a", amountCents: 100 });
++    await repository.create({ customer: "b", amountCents: 250 });
++    await pool.query("UPDATE orders SET created_at = '2026-11-30T23:00:00Z' WHERE id = 1");
++    await pool.query("UPDATE orders SET created_at = '2026-12-01T10:00:00Z' WHERE id = 2");
++    const totals = await repository.dailyTotals({
++      from: new Date("2026-12-01T00:00:00Z"),
++      to: new Date("2026-12-01T00:00:00Z"),
++    });
++    expect(totals).toEqual([{ day: "2026-12-01", orders: 1, amountCents: 250 }]);
++  });
++
+   it("treats input as data, not SQL", async () => {
+     const customer = "x'); DROP TABLE orders; --";
+     const created = await repository.create({ customer, amountCents: 1 });
+diff --git a/app/tests/support/in-memory-order-repository.ts b/app/tests/support/in-memory-order-repository.ts
+index 41d13f0..717ad98 100644
+--- a/app/tests/support/in-memory-order-repository.ts
++++ b/app/tests/support/in-memory-order-repository.ts
+@@ -1,5 +1,6 @@
+ import type { OrderRepository } from "../../src/application/ports/order-repository.js";
+ import type { NewOrder, Order } from "../../src/domain/order.js";
++import type { DailyTotal, DateRange } from "../../src/domain/report.js";
+ 
+ export class InMemoryOrderRepository implements OrderRepository {
+   private readonly orders = new Map<number, Order>();
+@@ -14,6 +15,19 @@ export class InMemoryOrderRepository implements OrderRepository {
+     return this.orders.get(id) ?? null;
+   }
+ 
++  async dailyTotals({ from, to }: DateRange): Promise<DailyTotal[]> {
++    const end = to.getTime() + 24 * 60 * 60 * 1000;
++    const totals = new Map<string, DailyTotal>();
++    for (const order of this.orders.values()) {
++      const time = order.createdAt.getTime();
++      if (time < from.getTime() || time >= end) continue;
++      const day = order.createdAt.toISOString().slice(0, 10);
++      const total = totals.get(day) ?? { day, orders: 0, amountCents: 0 };
++      totals.set(day, { day, orders: total.orders + 1, amountCents: total.amountCents + order.amountCents });
++    }
++    return [...totals.values()].sort((a, b) => a.day.localeCompare(b.day));
++  }
++
+   async create(order: NewOrder): Promise<Order> {
+     const created: Order = { ...order, id: this.nextId++, status: "pending", createdAt: new Date() };
+     this.orders.set(created.id, created);

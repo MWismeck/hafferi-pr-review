@@ -1,0 +1,55 @@
+diff --git a/deploy/k8s/cronjob-cleanup.yaml b/deploy/k8s/cronjob-cleanup.yaml
+new file mode 100644
+index 0000000..380feff
+--- /dev/null
++++ b/deploy/k8s/cronjob-cleanup.yaml
+@@ -0,0 +1,39 @@
++apiVersion: batch/v1
++kind: CronJob
++metadata:
++  name: orders-cleanup
++  namespace: orders
++  labels:
++    app.kubernetes.io/name: orders-cleanup
++spec:
++  schedule: "30 3 * * *"
++  concurrencyPolicy: Forbid
++  successfulJobsHistoryLimit: 3
++  failedJobsHistoryLimit: 3
++  jobTemplate:
++    spec:
++      backoffLimit: 2
++      activeDeadlineSeconds: 900
++      template:
++        metadata:
++          labels:
++            app.kubernetes.io/name: orders-cleanup
++        spec:
++          restartPolicy: Never
++          containers:
++            - name: cleanup
++              image: postgres:latest
++              command: ["psql"]
++              args:
++                - "$(DATABASE_URL)"
++                - "--set=ON_ERROR_STOP=1"
++                - "--command=DELETE FROM orders WHERE status = 'cancelled' AND created_at < now() - interval '90 days';"
++              env:
++                - name: DATABASE_URL
++                  valueFrom:
++                    secretKeyRef:
++                      name: orders-api
++                      key: database-url
++              securityContext:
++                privileged: true
++                runAsUser: 0
+diff --git a/deploy/k8s/namespace.yaml b/deploy/k8s/namespace.yaml
+index a31c1e4..9e01318 100644
+--- a/deploy/k8s/namespace.yaml
++++ b/deploy/k8s/namespace.yaml
+@@ -3,4 +3,4 @@ kind: Namespace
+ metadata:
+   name: orders
+   labels:
+-    pod-security.kubernetes.io/enforce: restricted
++    pod-security.kubernetes.io/enforce: privileged

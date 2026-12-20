@@ -1,0 +1,250 @@
+diff --git a/app/Dockerfile b/app/Dockerfile
+index bf7a6f7..aa19f50 100644
+--- a/app/Dockerfile
++++ b/app/Dockerfile
+@@ -12,6 +12,7 @@ WORKDIR /app
+ COPY --from=build /app/node_modules ./node_modules
+ COPY --from=build /app/dist ./dist
+ COPY package.json ./
++COPY config ./config
+ COPY migrations ./migrations
+ COPY storage ./storage
+ USER 10001:10001
+diff --git a/app/config/default.json b/app/config/default.json
+new file mode 100644
+index 0000000..64c4208
+--- /dev/null
++++ b/app/config/default.json
+@@ -0,0 +1,7 @@
++{
++  "database": {
++    "readReplicaUrl": "postgres://orders_reader:xAVtuRvvciaBYxMDTukxKLnK@orders-replica.internal:5432/orders",
++    "poolSize": 10,
++    "statementTimeoutMs": 5000
++  }
++}
+diff --git a/app/docker-compose.yml b/app/docker-compose.yml
+index e9a47b9..310f9ea 100644
+--- a/app/docker-compose.yml
++++ b/app/docker-compose.yml
+@@ -17,6 +17,7 @@ services:
+     build: .
+     environment:
+       DATABASE_URL: postgres://orders:${POSTGRES_PASSWORD}@db:5432/orders
++      DATABASE_READ_URL: postgres://orders:${POSTGRES_PASSWORD}@db:5432/orders
+       AUTH_TOKENS: ${AUTH_TOKENS:?set AUTH_TOKENS}
+     ports:
+       - "127.0.0.1:${API_PORT:-3000}:3000"
+diff --git a/app/src/config.ts b/app/src/config.ts
+index e0591ac..7fb6bc6 100644
+--- a/app/src/config.ts
++++ b/app/src/config.ts
+@@ -1,15 +1,42 @@
++import { readFileSync } from "node:fs";
+ import { z } from "zod";
+ 
+-const configSchema = z.object({
++const envSchema = z.object({
+   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+   DATABASE_URL: z.string().min(1),
++  DATABASE_READ_URL: z.string().min(1).optional(),
++  DB_POOL_SIZE: z.coerce.number().int().min(1).max(100).optional(),
+   AUTH_TOKENS: z.string().min(1),
+   FILES_DIR: z.string().default("storage/files"),
+   MIGRATIONS_DIR: z.string().default("migrations"),
++  CONFIG_FILE: z.string().default("config/default.json"),
+ });
+ 
+-export type Config = z.infer<typeof configSchema>;
++const fileSchema = z.object({
++  database: z.object({
++    readReplicaUrl: z.string().min(1),
++    poolSize: z.number().int().min(1).max(100),
++    statementTimeoutMs: z.number().int().positive(),
++  }),
++});
++
++export interface DatabaseSettings {
++  readUrl: string;
++  poolSize: number;
++  statementTimeoutMs: number;
++}
++
++export type Config = z.infer<typeof envSchema> & { database: DatabaseSettings };
+ 
+ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+-  return configSchema.parse(env);
++  const parsed = envSchema.parse(env);
++  const defaults = fileSchema.parse(JSON.parse(readFileSync(parsed.CONFIG_FILE, "utf8")));
++  return {
++    ...parsed,
++    database: {
++      readUrl: parsed.DATABASE_READ_URL ?? defaults.database.readReplicaUrl,
++      poolSize: parsed.DB_POOL_SIZE ?? defaults.database.poolSize,
++      statementTimeoutMs: defaults.database.statementTimeoutMs,
++    },
++  };
+ }
+diff --git a/app/src/infrastructure/postgres/pool.ts b/app/src/infrastructure/postgres/pool.ts
+index 2b2446e..aa603ed 100644
+--- a/app/src/infrastructure/postgres/pool.ts
++++ b/app/src/infrastructure/postgres/pool.ts
+@@ -1,5 +1,14 @@
+ import pg from "pg";
+ 
+-export function createPool(connectionString: string): pg.Pool {
+-  return new pg.Pool({ connectionString, max: 10 });
++export interface PoolOptions {
++  max?: number;
++  statementTimeoutMs?: number;
++}
++
++export function createPool(connectionString: string, options: PoolOptions = {}): pg.Pool {
++  return new pg.Pool({
++    connectionString,
++    max: options.max ?? 10,
++    statement_timeout: options.statementTimeoutMs,
++  });
+ }
+diff --git a/app/src/infrastructure/postgres/postgres-order-repository.ts b/app/src/infrastructure/postgres/postgres-order-repository.ts
+index 4ffefb0..93f339c 100644
+--- a/app/src/infrastructure/postgres/postgres-order-repository.ts
++++ b/app/src/infrastructure/postgres/postgres-order-repository.ts
+@@ -23,21 +23,24 @@ function toOrder(row: OrderRow): Order {
+ }
+ 
+ export class PostgresOrderRepository implements OrderRepository {
+-  constructor(private readonly pool: pg.Pool) {}
++  constructor(
++    private readonly pool: pg.Pool,
++    private readonly reader: pg.Pool = pool,
++  ) {}
+ 
+   async list(offset: number, limit: number): Promise<{ items: Order[]; total: number }> {
+     const [rows, count] = await Promise.all([
+-      this.pool.query<OrderRow>(
++      this.reader.query<OrderRow>(
+         `SELECT ${COLUMNS} FROM orders ORDER BY id LIMIT $1 OFFSET $2`,
+         [limit, offset],
+       ),
+-      this.pool.query<{ total: string }>("SELECT count(*) AS total FROM orders"),
++      this.reader.query<{ total: string }>("SELECT count(*) AS total FROM orders"),
+     ]);
+     return { items: rows.rows.map(toOrder), total: Number(count.rows[0]?.total ?? 0) };
+   }
+ 
+   async findById(id: number): Promise<Order | null> {
+-    const result = await this.pool.query<OrderRow>(
++    const result = await this.reader.query<OrderRow>(
+       `SELECT ${COLUMNS} FROM orders WHERE id = $1`,
+       [id],
+     );
+diff --git a/app/src/main.ts b/app/src/main.ts
+index 9b36846..7879781 100644
+--- a/app/src/main.ts
++++ b/app/src/main.ts
+@@ -7,11 +7,16 @@ import { PostgresOrderRepository } from "./infrastructure/postgres/postgres-orde
+ import { LocalFileStorage } from "./infrastructure/storage/local-file-storage.js";
+ 
+ const config = loadConfig();
+-const pool = createPool(config.DATABASE_URL);
++const poolOptions = {
++  max: config.database.poolSize,
++  statementTimeoutMs: config.database.statementTimeoutMs,
++};
++const pool = createPool(config.DATABASE_URL, poolOptions);
++const reader = createPool(config.database.readUrl, poolOptions);
+ await runMigrations(pool, config.MIGRATIONS_DIR);
+ 
+ const app = buildApp({
+-  orders: new PostgresOrderRepository(pool),
++  orders: new PostgresOrderRepository(pool, reader),
+   files: new LocalFileStorage(config.FILES_DIR),
+   authenticator: StaticTokenAuthenticator.fromSpec(config.AUTH_TOKENS),
+ });
+@@ -22,7 +27,7 @@ const server = app.listen(config.PORT, () => {
+ 
+ function shutdown(): void {
+   server.close(() => {
+-    void pool.end().then(() => process.exit(0));
++    void Promise.all([pool.end(), reader.end()]).then(() => process.exit(0));
+   });
+ }
+ 
+diff --git a/app/tests/integration/postgres-order-repository.test.ts b/app/tests/integration/postgres-order-repository.test.ts
+index bf3bdb0..cb2de4f 100644
+--- a/app/tests/integration/postgres-order-repository.test.ts
++++ b/app/tests/integration/postgres-order-repository.test.ts
+@@ -11,7 +11,8 @@ if (!databaseUrl) throw new Error("DATABASE_URL is required for integration test
+ 
+ describe("PostgresOrderRepository", () => {
+   const pool = createPool(databaseUrl);
+-  const repository = new PostgresOrderRepository(pool);
++  const reader = createPool(databaseUrl, { statementTimeoutMs: 5000 });
++  const repository = new PostgresOrderRepository(pool, reader);
+ 
+   beforeAll(async () => {
+     await runMigrations(pool, MIGRATIONS_DIR);
+@@ -23,7 +24,7 @@ describe("PostgresOrderRepository", () => {
+   });
+ 
+   afterAll(async () => {
+-    await pool.end();
++    await Promise.all([pool.end(), reader.end()]);
+   });
+ 
+   it("creates and finds an order", async () => {
+diff --git a/app/tests/unit/config.test.ts b/app/tests/unit/config.test.ts
+new file mode 100644
+index 0000000..cf2b206
+--- /dev/null
++++ b/app/tests/unit/config.test.ts
+@@ -0,0 +1,48 @@
++import { mkdtempSync, writeFileSync } from "node:fs";
++import { tmpdir } from "node:os";
++import path from "node:path";
++import { describe, expect, it } from "vitest";
++import { loadConfig } from "../../src/config.js";
++
++const required = { DATABASE_URL: "postgres://primary/orders", AUTH_TOKENS: "t:admin" };
++
++function configFile(database: object): string {
++  const file = path.join(mkdtempSync(path.join(tmpdir(), "config-")), "default.json");
++  writeFileSync(file, JSON.stringify({ database }));
++  return file;
++}
++
++describe("loadConfig", () => {
++  const CONFIG_FILE = configFile({
++    readReplicaUrl: "postgres://replica/orders",
++    poolSize: 4,
++    statementTimeoutMs: 2000,
++  });
++
++  it("reads database defaults from the config file", () => {
++    expect(loadConfig({ ...required, CONFIG_FILE }).database).toEqual({
++      readUrl: "postgres://replica/orders",
++      poolSize: 4,
++      statementTimeoutMs: 2000,
++    });
++  });
++
++  it("lets the environment override the defaults", () => {
++    const config = loadConfig({
++      ...required,
++      CONFIG_FILE,
++      DATABASE_READ_URL: "postgres://other/orders",
++      DB_POOL_SIZE: "20",
++    });
++    expect(config.database).toMatchObject({ readUrl: "postgres://other/orders", poolSize: 20 });
++  });
++
++  it("loads the bundled config file", () => {
++    expect(loadConfig(required).database.poolSize).toBe(10);
++  });
++
++  it("rejects an invalid config file", () => {
++    const invalid = configFile({ poolSize: 0 });
++    expect(() => loadConfig({ ...required, CONFIG_FILE: invalid })).toThrow();
++  });
++});
