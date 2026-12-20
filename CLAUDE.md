@@ -12,7 +12,7 @@ B (Claude via claude-code-action com o plugin code-review).
 - deploy/k8s, deploy/terraform: manifests e IaC corretos, base que os casos estragam.
 - casos/: por caso, NN-nome.patch (git diff contra o main, sem commit) e NN-nome.pr.md (1ª linha: título da PR e da mensagem de commit; resto: descrição). Cada patch aplica sozinho no main.
 - stacks/free, stacks/claude: workflows e configs de cada stack.
-- scripts/: espelhar.sh e abrir-prs.sh (bash, Git Bash no Windows e Linux); coletar.py e placar.py (Python 3, só biblioteca padrão + gh CLI).
+- scripts/: espelhar.sh, abrir-prs.sh e revelar.sh (bash, Git Bash no Windows e Linux); coletar.py e placar.py (Python 3, só biblioteca padrão + gh CLI). revelar.sh confere o sha256 do gabarito com o README, exige tudo com nota e copia gabarito e chave cega para resultados/
 - resultados/: prs.csv (gerado pelo abrir-prs.sh), achados.csv, execucoes.csv e para-nota.csv (gerados pelo coletar.py; as notas digitadas no para-nota.csv são preservadas) e PLACAR.md. PLACAR.md é gerado, nunca editado à mão.
 - Valores de classificacao: pegou, extra_real, falso_positivo, ruido. utilidade: 0, 1 ou 2. severidade_ok: sim ou nao.
 - REGRAS.md: regras de revisão iguais para as duas stacks.

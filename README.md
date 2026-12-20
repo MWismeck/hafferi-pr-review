@@ -29,7 +29,17 @@
 
 ## Metrics
 
-Recall, precision and F1 against the answer key, plus noise per PR, usefulness (0 to 2), median time and cost per PR. Columns: A, B and A+B (the union of both).
+Columns: A, B and A+B (the union of both).
+
+- **Recall**: planted issues caught, per round. An issue counts as caught when at least one finding in its pull request points at it.
+- **Precision**: findings that are real (a planted issue or another genuine problem) over all findings.
+- **F1**: harmonic mean of recall and precision.
+- **Noise per PR**: false positives plus noise (style, generic advice, duplicates) per pull request, controls included.
+- **Usefulness**: 0 (useless) to 2 (actionable as written), averaged over findings.
+- **Severity**: share of caught issues reported with the right severity.
+- **Time**: median minutes from opening the pull request until every check and bot comment finished.
+- **Consistency**: issues caught in every round over issues caught in any round.
+- **Cost**: API-equivalent cost reported by the Claude run; the free stack has no measured cost.
 
 ## Decision rule
 
@@ -49,14 +59,33 @@ The file is published in `resultados/` after scoring, so anyone can check that i
 
 TBD
 
+## Limitations
+
+- **Small sample.** 12 planted issues and 2 controls in one TypeScript service. Treat the numbers as a signal, not a ranking.
+- **One author.** The same person wrote the cases and scored the findings. Blind scoring reduces the bias but does not remove it: writing style can still give a reviewer away.
+- **Default setups.** Each tool runs with its documented default or official example configuration. Tuned rules or prompts could change the result.
+- **Scope of stack A.** Trivy scans the repository (config and filesystem), not built images, so a vulnerable base image is only expected from the AI reviewers.
+- **Cost.** Stack B runs with a Claude subscription token; the cost shown is the API-equivalent estimate from Claude Code, not a bill. CodeAnt's free tier allows 50 AI reviews per month.
+- **Snapshot.** Tool versions and models as of December 2026.
+
+## Reproducing
+
+```bash
+scripts/espelhar.sh free && scripts/espelhar.sh claude   # sync the mirrors
+scripts/abrir-prs.sh 01-busca-pedidos 1                  # open one case, round 1, in both mirrors
+python -I scripts/coletar.py                             # collect findings, minutes and cost
+python -I scripts/placar.py                              # score resultados/para-nota.csv
+scripts/revelar.sh                                       # check the sealed hash and publish the answer key
+```
+
 ## Repository layout
 
 - `app/`: orders API (Node 24, TypeScript, Express, Postgres).
 - `deploy/k8s`, `deploy/terraform`: the secure baseline the cases modify.
-- `casos/`: one patch per test case.
+- `casos/`: one patch per test case, published with the answer key.
 - `stacks/free`, `stacks/claude`: workflows and configuration for each stack.
 - `scripts/`: mirroring, PR automation, collection and scoring.
-- `resultados/`: findings and the generated scoreboard.
+- `resultados/`: findings, scores, answer key and the generated scoreboard, published after scoring.
 
 ## Running the app
 
