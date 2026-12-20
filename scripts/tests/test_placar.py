@@ -148,7 +148,8 @@ class MainTest(unittest.TestCase):
             root = Path(tmp)
             (root / "gabarito.yaml").write_text(ANSWER_KEY, encoding="utf-8")
             write_csv(root / "achados.csv", [
-                {"row_id": f.row_id, "stack": f.stack, "link_comentario": f.link} for f in FINDINGS])
+                {"row_id": f.row_id, "caso": f.caso, "rodada": f.rodada, "stack": f.stack,
+                 "link_comentario": f.link} for f in FINDINGS])
             write_csv(root / "para-nota.csv", [
                 {"row_id": f.row_id, "caso": f.caso, "rodada": f.rodada, "id_gabarito": f.id_gabarito,
                  "classificacao": f.classificacao, "severidade_ok": f.severidade_ok, "utilidade": f.utilidade}
@@ -164,6 +165,20 @@ class MainTest(unittest.TestCase):
             self.assertIn("[no](https://x/free/c2/1)", text)
             self.assertNotIn("Cost per PR", text)
             self.assertNotIn("not scored", text)
+
+            write_csv(root / "outro.csv", [
+                {"row_id": "b2", "id_gabarito": "", "classificacao": "ruido", "severidade_ok": "",
+                 "utilidade": "0", "justificativa": "x"}])
+            code = placar.main(["--results", str(root), "--answer-key", str(root / "gabarito.yaml"),
+                                "--scores", str(root / "outro.csv"), "--out", str(root / "OUTRO.md")])
+            self.assertEqual(code, 0)
+            other = (root / "OUTRO.md").read_text(encoding="utf-8")
+            self.assertIn("5 findings are not scored yet", other)
+
+            write_csv(root / "ruim.csv", [{"row_id": "zz", "classificacao": "ruido"}])
+            code = placar.main(["--results", str(root), "--answer-key", str(root / "gabarito.yaml"),
+                                "--scores", str(root / "ruim.csv"), "--out", str(root / "RUIM.md")])
+            self.assertEqual(code, 1)
 
 
 if __name__ == "__main__":

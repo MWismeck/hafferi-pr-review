@@ -1,7 +1,8 @@
 """Score the review stacks from the scored findings and write resultados/PLACAR.md.
 
 Reads:
-  resultados/para-nota.csv   scores (id_gabarito, classificacao, severidade_ok, utilidade)
+  resultados/para-nota.csv   scores (id_gabarito, classificacao, severidade_ok, utilidade); --scores
+                             reads another scorer's CSV with the same columns, keyed by row_id
   resultados/achados.csv     stack and link of each finding
   resultados/execucoes.csv   minutes per PR
   <private>/gabarito.yaml    planted problems
@@ -120,7 +121,7 @@ def load_items(path: Path) -> list[Item]:
 
 
 def read_csv(path: Path) -> list[dict[str, str]]:
-    with path.open(newline="", encoding="utf-8") as handle:
+    with path.open(newline="", encoding="utf-8-sig") as handle:
         return list(csv.DictReader(handle))
 
 
@@ -128,17 +129,19 @@ def to_float(value: str | None) -> float | None:
     return float(value) if value not in (None, "") else None
 
 
-def load_findings(results: Path) -> list[Finding]:
-    stack_of = {row["row_id"]: row for row in read_csv(results / "achados.csv")}
+def load_findings(results: Path, scores_path: Path) -> list[Finding]:
+    sources = read_csv(results / "achados.csv")
+    scores = {row["row_id"]: row for row in read_csv(scores_path)}
+    unknown = set(scores) - {row["row_id"] for row in sources}
+    if unknown:
+        raise ValueError(f"{scores_path.name} has rows missing from achados.csv: {', '.join(sorted(unknown))}")
     findings = []
-    for row in read_csv(results / "para-nota.csv"):
-        source = stack_of.get(row["row_id"])
-        if source is None:
-            raise ValueError(f"row {row['row_id']} in para-nota.csv is missing from achados.csv")
+    for source in sources:
+        score = scores.get(source["row_id"], {})
+        value = lambda name: (score.get(name) or "").strip()
         findings.append(Finding(
-            row["row_id"], row["caso"], row["rodada"], source["stack"], source["link_comentario"],
-            row["id_gabarito"].strip(), row["classificacao"].strip(), row["severidade_ok"].strip(),
-            row["utilidade"].strip(),
+            source["row_id"], source["caso"], source["rodada"], source["stack"], source["link_comentario"],
+            value("id_gabarito"), value("classificacao"), value("severidade_ok"), value("utilidade"),
         ))
     return findings
 
@@ -312,17 +315,20 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--results", type=Path, default=ROOT / "resultados")
     parser.add_argument("--answer-key", type=Path, default=ROOT.parent / "arena-privado" / "gabarito.yaml")
+    parser.add_argument("--scores", type=Path, help="scores CSV keyed by row_id (default: para-nota.csv)")
+    parser.add_argument("--out", type=Path, help="scoreboard path (default: PLACAR.md in --results)")
     args = parser.parse_args(argv)
+    scores = args.scores or args.results / "para-nota.csv"
 
     items = load_items(args.answer_key)
-    findings = load_findings(args.results)
     runs = load_runs(args.results)
     try:
+        findings = load_findings(args.results, scores)
         validate(findings, items)
     except ValueError as error:
-        print(f"para-nota.csv: {error}", file=sys.stderr)
+        print(f"{scores.name}: {error}", file=sys.stderr)
         return 1
-    output = args.results / "PLACAR.md"
+    output = args.out or args.results / "PLACAR.md"
     output.write_text(render(items, findings, runs), encoding="utf-8", newline="\n")
     unscored = sum(1 for f in findings if not f.classificacao)
     print(f"{len(items)} planted problems, {len(findings)} findings ({unscored} unscored) -> {output}")

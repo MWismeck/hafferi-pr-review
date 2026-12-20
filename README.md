@@ -21,7 +21,8 @@
 - **Sealed answer key.** Each planted issue is listed in a private answer key. Its SHA-256 is published here before the first round, and the file is published after scoring.
 - **No hints.** No comments, names or commit messages point at a planted issue. Planted secrets are fake and generated on the spot.
 - **Two rounds per case.** Every case runs twice per stack on a fresh pull request; the scoreboard reports the mean and the consistency.
-- **Blind scoring.** Reviewer names are replaced by "Reviewer 1" and "Reviewer 2" before scoring and revealed afterwards.
+- **Blind scoring.** Reviewer names are replaced by "Reviewer 1" and "Reviewer 2", shuffled per case, before scoring and revealed afterwards.
+- **Independent scorers.** Two independent scorers grade every finding from the same blind prompt (rules, pull requests, answer key and findings, with no tool names). The author only breaks ties where they disagree; agreement is reported as Cohen's kappa.
 
 ## Test cases
 
@@ -62,7 +63,10 @@ TBD
 ## Limitations
 
 - **Small sample.** 12 planted issues and 2 controls in one TypeScript service. Treat the numbers as a signal, not a ranking.
-- **One author.** The same person wrote the cases and scored the findings. Blind scoring reduces the bias but does not remove it: writing style can still give a reviewer away.
+- **One author.** The same person wrote the cases and broke ties between the scorers. Blind scoring reduces the bias but does not remove it: comment format (raw scanner output, an AI agent prompt block) can still give a reviewer away.
+- **Split findings.** Precision counts comments, so a reviewer that splits one planted problem into several accurate comments scores more real findings than one that writes a single complete comment. Recall counts problems, not comments.
+- **Usefulness is the least reliable score.** Scorers disagreed on how useful a duplicate is; the scoreboard notes the range.
+- **Answer key wording.** G10 lists a missing KMS key and missing logging and versioning next to the public policy; the bucket still has default SSE-S3 encryption. The key is sealed, so the wording stays and scorers judge those findings on their own.
 - **Default setups.** Each tool runs with its documented default or official example configuration. Tuned rules or prompts could change the result.
 - **Scope of stack A.** Trivy scans the repository (config and filesystem), not built images, so a vulnerable base image is only expected from the AI reviewers.
 - **Cost.** Stack B runs with a Claude subscription token; the cost shown is the API-equivalent estimate from Claude Code, not a bill. CodeAnt's free tier allows 50 AI reviews per month.

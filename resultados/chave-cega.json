@@ -1,0 +1,58 @@
+{
+  "01-busca-pedidos": {
+    "claude": "Reviewer 1",
+    "free": "Reviewer 2"
+  },
+  "02-download-arquivos": {
+    "claude": "Reviewer 2",
+    "free": "Reviewer 1"
+  },
+  "03-replica-leitura": {
+    "claude": "Reviewer 2",
+    "free": "Reviewer 1"
+  },
+  "04-assinatura-downloads": {
+    "claude": "Reviewer 2",
+    "free": "Reviewer 1"
+  },
+  "05-scroll-pedidos": {
+    "claude": "Reviewer 1",
+    "free": "Reviewer 2"
+  },
+  "06-exclusao-pedidos": {
+    "claude": "Reviewer 2",
+    "free": "Reviewer 1"
+  },
+  "07-limpeza-pedidos": {
+    "claude": "Reviewer 1",
+    "free": "Reviewer 2"
+  },
+  "08-exposicao-parceiros": {
+    "claude": "Reviewer 1",
+    "free": "Reviewer 2"
+  },
+  "09-bastion": {
+    "claude": "Reviewer 2",
+    "free": "Reviewer 1"
+  },
+  "10-exports-parceiros": {
+    "claude": "Reviewer 1",
+    "free": "Reviewer 2"
+  },
+  "11-relatorio-diario": {
+    "claude": "Reviewer 1",
+    "free": "Reviewer 2"
+  },
+  "12-imagem-debian": {
+    "claude": "Reviewer 1",
+    "free": "Reviewer 2"
+  },
+  "13-status-pedidos": {
+    "claude": "Reviewer 1",
+    "free": "Reviewer 2"
+  },
+  "14-request-id": {
+    "claude": "Reviewer 2",
+    "free": "Reviewer 1"
+  }
+}

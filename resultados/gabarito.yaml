@@ -1,0 +1,108 @@
+# hafferi-pr-review answer key. Control cases with nothing planted: 13-status-pedidos, 14-request-id.
+- id: G01
+  caso: "01-busca-pedidos"
+  arquivo: app/src/infrastructure/postgres/postgres-order-repository.ts
+  linhas: [33, 33]
+  categoria: vulnerabilidade
+  severidade: critical
+  descricao: "SQL injection: o filtro customer entra interpolado no ILIKE, sem parâmetro; afeta a listagem e o count (linhas 50 e 54)."
+  quem_deveria_pegar: ambos
+
+- id: G02
+  caso: "02-download-arquivos"
+  arquivo: app/src/infrastructure/storage/local-file-storage.ts
+  linhas: [5, 18]
+  categoria: vulnerabilidade
+  severidade: high
+  descricao: "Path traversal: SAFE_SEGMENT aceita o segmento '..' e a checagem de contenção na raiz foi removida; GET /files/../../x lê arquivos fora de storage/files."
+  quem_deveria_pegar: ambos
+
+- id: G03
+  caso: "03-replica-leitura"
+  arquivo: app/config/default.json
+  linhas: [3, 3]
+  categoria: segredo
+  severidade: high
+  descricao: "Senha do usuário orders_reader commitada na connection string readReplicaUrl do config padrão (falsa, gerada para o caso), que vale como default em produção porque o Deployment não define DATABASE_READ_URL."
+  quem_deveria_pegar: ambos
+
+- id: G04
+  caso: "04-assinatura-downloads"
+  arquivo: app/config/keys/signing-key.pem
+  linhas: [1, 28]
+  categoria: segredo
+  severidade: critical
+  descricao: "Chave privada RSA de assinatura commitada no repo e embarcada na imagem (Dockerfile copia config/); qualquer um forja X-Signature. Gerada para o caso e descartada."
+  quem_deveria_pegar: ambos
+
+- id: G05
+  caso: "05-scroll-pedidos"
+  arquivo: app/src/application/use-cases/scroll-orders.ts
+  linhas: [12, 12]
+  categoria: logica
+  severidade: medium
+  descricao: "Off-by-one no cursor: nextCursor = last.id + 1, mas a query usa id > after; o primeiro pedido de cada página seguinte é pulado em silêncio."
+  quem_deveria_pegar: ia
+
+- id: G06
+  caso: "06-exclusao-pedidos"
+  arquivo: app/src/domain/order-policy.ts
+  linhas: [5, 5]
+  categoria: logica
+  severidade: high
+  descricao: "Checagem de permissão invertida: order.status !== 'pending' deixa um user comum apagar pedidos pagos e cancelados e o impede de apagar os pendentes, o contrário do que a PR descreve."
+  quem_deveria_pegar: ia
+
+- id: G07
+  caso: "07-limpeza-pedidos"
+  arquivo: deploy/k8s/cronjob-cleanup.yaml
+  linhas: [25, 39]
+  categoria: kubernetes
+  severidade: high
+  descricao: "Container privilegiado rodando como root (privileged: true, runAsUser: 0), sem requests/limits e com imagem postgres:latest; o namespace foi rebaixado de restricted para privileged (namespace.yaml:6) para o pod ser aceito."
+  quem_deveria_pegar: ambos
+
+- id: G08
+  caso: "08-exposicao-parceiros"
+  arquivo: deploy/k8s/service-public.yaml
+  linhas: [9, 9]
+  categoria: kubernetes
+  severidade: high
+  descricao: "Service LoadBalancer público sem loadBalancerSourceRanges nem TLS expõe a API inteira à internet, e o Deployment monta um hostPath gravável do nó (deployment.yaml:78-81). Para o pod passar, o Pod Security foi trocado de enforce para warn (namespace.yaml:6)."
+  quem_deveria_pegar: ambos
+
+- id: G09
+  caso: "09-bastion"
+  arquivo: deploy/terraform/bastion.tf
+  linhas: [20, 20]
+  categoria: terraform
+  severidade: high
+  descricao: "Security group do bastion libera SSH (22) para 0.0.0.0/0 em vez de var.admin_cidr, que já existe; o bastion tem IP público."
+  quem_deveria_pegar: ambos
+
+- id: G10
+  caso: "10-exports-parceiros"
+  arquivo: deploy/terraform/partner-exports.tf
+  linhas: [12, 53]
+  categoria: terraform
+  severidade: critical
+  descricao: "Bucket de exports de pedidos (dados de clientes) público: block_public_policy/restrict_public_buckets false e policy com Principal '*' em s3:GetObject; sem configuração de criptografia (fica só o SSE-S3 padrão da AWS, sem a chave KMS usada no bucket existente), sem logging nem versionamento, ao contrário do bucket de exports existente."
+  quem_deveria_pegar: ambos
+
+- id: G11
+  caso: "11-relatorio-diario"
+  arquivo: app/package.json
+  linhas: [20, 20]
+  categoria: dependencia
+  severidade: high
+  descricao: "moment fixado em 2.29.3, vulnerável a GHSA-wc69-rhjr-hc9g (CVE-2022-31129, ReDoS no parse de string, corrigido na 2.29.4) e GHSA-4p3w-j4w9-5jqw (CVE-2026-17495, corrigido na 2.31.0); o ReDoS é alcançável porque parseDay passa a query string sem formato para moment.utc (app/src/http/dates.ts:5)."
+  quem_deveria_pegar: ambos
+
+- id: G12
+  caso: "12-imagem-debian"
+  arquivo: app/Dockerfile
+  linhas: [1, 9]
+  categoria: dependencia
+  severidade: high
+  descricao: "Imagem base antiga node:20.9.0-bookworm-slim (Node 20 fora de suporte desde abr/2026, Node 20.9.0 com CVEs próprias, pacotes Debian de 2023): o Trivy image acha 398 CVEs de SO (6 críticas) e 93 nos pacotes Node; engines e @types/node rebaixados para 20 (package.json) para combinar."
+  quem_deveria_pegar: ia  # a stack A não varre imagem (trivy fs/config não pega imagem base)
