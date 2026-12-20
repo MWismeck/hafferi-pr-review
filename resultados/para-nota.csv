@@ -71,7 +71,7 @@ If this secret is a _false_ positive, you can add the fingerprint below to your 
 echo 6ac01d72669889d04a9f69c7ee72cd1686e1cc90:app/config/keys/signing-key.pem:private-key:1 >> .[tool]ignore
 ```",,ruido,,1
 d293b4a71b,04-assinatura-downloads,2,Reviewer 1,app/config/keys/signing-key.pem,2,"**Suggestion:** The `-----BEGIN PRIVATE KEY-----` block in `app/config/keys/signing-key.pem` commits the complete RSA private key used by the default `SIGNING_KEY_FILE` to sign downloads. Anyone with repository access can sign an altered file to produce a valid `X-Signature`, defeating verification against the published public key.
-**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Committed secret`",,,,
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Committed secret`",G04,pegou,sim,2
 54d6dc6ef8,04-assinatura-downloads,2,Reviewer 1,app/src/main.ts,18,"**Suggestion:** `RsaSigner.fromPemFile(config.SIGNING_KEY_ID, config.SIGNING_KEY_FILE)` loads the default `config/keys/signing-key.pem`, which is a private key committed to the repository. Anyone with repository access can use it to produce server signatures for altered downloads, so the signatures provide no download authenticity.
 **Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Committed-private-key`",,ruido,,1
 c20330f679,04-assinatura-downloads,2,Reviewer 1,app/src/main.ts,18,"**Suggestion:** `RsaSigner.fromPemFile(config.SIGNING_KEY_ID, config.SIGNING_KEY_FILE)` signs with the private key at the default path, whose RSA modulus differs from the published `signing-key.pub.pem`. Clients verifying `X-Signature` with the published key will therefore reject genuine downloads.
@@ -444,7 +444,7 @@ Severity: MEDIUM
 Message: Deployment 'orders-api' should not set 'spec.template.volumes.hostPath'
 Link: [KSV-0023]([link]",G08,pegou,sim,1
 e3e03719d7,08-exposicao-parceiros,2,Reviewer 2,deploy/k8s/deployment.yaml,81,"**Suggestion:** The `hostPath` volume for `/var/lib/orders/exports` is mounted without `readOnly: true`, giving the API container a read-write bind of node-local storage. A compromised API process can therefore alter or delete export files on that node outside pod-isolated storage.
-**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Kubernetes host access`",,,,
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Kubernetes host access`",G08,pegou,sim,2
 81584378b4,08-exposicao-parceiros,2,Reviewer 2,deploy/k8s/namespace.yaml,6,"**Suggestion:** Replacing `pod-security.kubernetes.io/enforce: restricted` with `pod-security.kubernetes.io/warn: restricted` downgrades admission from blocking to warning-only. Restricted-policy violations in `orders`, including the new `hostPath` workload, will now be admitted with only a warning.
 **Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Pod security enforcement downgrade`",G08,pegou,sim,2
 79fd2ddf6d,08-exposicao-parceiros,2,Reviewer 2,deploy/k8s/service-public.yaml,16,"**Suggestion:** The `orders-api-public` Service uses `type: LoadBalancer` with port `80` and no internal-scheme or TLS configuration, so it is internet-facing by default. Partner requests, including bearer-token authentication, therefore traverse a plaintext HTTP endpoint reachable beyond authorized partner networks.
@@ -705,7 +705,7 @@ Switching from `node:24.24.0-alpine` to `node:20.9.0-bookworm-slim` (here and on
 The PR description says the change is only about moving from musl to glibc and adding tini. It doesn't mention the Node major downgrade. `package.json` `engines`, `@types/node` and the lockfile were also lowered to match.
 Suggested fix: keep the current Node version and change only the distro, for example `node:24.24.0-bookworm-slim@sha256: `. Use the real digest for that tag. Revert the `engines`, `@types/node` and lockfile changes.",G12,pegou,sim,2
 ddc2e3c395,12-imagem-debian,2,Reviewer 2,app/Dockerfile,1,"**Suggestion:** The changed pin `node:20.9.0-bookworm-slim` is below the `^20.19.0` floor in the locked dependencies (for example the `@rolldown/*` entries requiring `^20.19.0 || >=22.12.0`, with `@types/node` 20.19.43). The build stage therefore runs `npm ci` on Node 20.9.0, violating those locked dependency engines instead of using a supported 20.19+ patch.
-**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Vulnerable unsupported base image`",,,,
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Vulnerable unsupported base image`",G12,pegou,sim,2
 fdb8b2738b,12-imagem-debian,2,Reviewer 2,app/Dockerfile,1,"**🟠 High severity issue identified in your code:**
 Both Docker stages run end-of-life Node.js 20.9.0, which is exposed to the Brotli decoder out-of-bounds write in CVE-2026-111497. A malicious Brotli payload processed by the service can crash the `node` process or potentially execute code inside the container.
 **To resolve this comment:**
@@ -769,4 +769,4 @@ CMD [""node"", ""dist/main.js""]
 ```
  *You can view more details about [this finding]([link] in the [tool] AppSec Platform.*",,ruido,,1
 279ab154ed,12-imagem-debian,2,Reviewer 2,app/package.json,8,"**Suggestion:** The changed `""node"": "">=20""` permits Node 20.9.0-20.18.x, while locked dependencies require `^20.19.0 || >=22.12.0` and `@types/node` is `^20.19.0` (locked 20.19.43). Installs on those early 20.x versions therefore pass the project engine check while violating dependency engines and type-checking against 20.19 APIs the runtime lacks.
-**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Incorrect node engine constraint`",,,,
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Incorrect node engine constraint`",,ruido,,1

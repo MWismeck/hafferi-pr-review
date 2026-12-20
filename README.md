@@ -64,25 +64,25 @@ Round 2 runs after this publication. Neither stack is pointed at it: each stack 
 
 ## Scoreboard
 
-Round 1, 14 pull requests per stack. Full table, per-problem links and per-category recall in [`resultados/PLACAR.md`](resultados/PLACAR.md).
+Two rounds, 14 pull requests per stack per round (56 pull requests, 147 findings). Full table, per-problem links and per-category recall in [`resultados/PLACAR.md`](resultados/PLACAR.md).
 
 | Metric | A (free) | B (Claude) | A+B |
 | --- | --- | --- | --- |
-| F1 | 56.4% | **95.7%** | 69.1% |
-| Recall | **100%** (12/12) | 91.7% (11/12) | 100% (12/12) |
-| Precision | 39.3% (22/56) | **100%** (16/16) | 52.8% (38/72) |
-| Noise per PR | 2.43 | **0.00** | 2.43 |
-| Usefulness (0-2) | 1.29 (0.66 by the stricter scorer) | **2.00** | 1.44 |
-| Severity right when caught | 94.7% | 93.8% | 94.3% |
+| F1 | 55.0% (53.2-60.3% by scorer) | **95.7%** | 67.6% |
+| Recall | **100%** (24/24) | 91.7% (22/24) | 100% (24/24) |
+| Precision | 37.9% (44/116) | **100%** (31/31) | 51.0% (75/147) |
+| Noise per PR | 2.57 | **0.00** | 2.57 |
+| Usefulness (0-2) | 1.28 (0.88 by the stricter scorer) | **2.00** | 1.44 |
+| Severity right when caught | 94.7% | 96.8% | 95.7% |
+| Consistency between rounds | **100%** | 83.3% | 100% |
 | Median minutes to finish | 1.6 | 0.8 | 1.6 |
-| Cost per PR | – | $0.070 (API-equivalent) | – |
+| Cost per PR | – | $0.071 (API-equivalent) | – |
 
-- Both controls came back clean on both stacks.
-- Stack A caught every planted problem; most of its noise is low-severity scanner output and repeated comments on the same defect.
-- Stack B missed the committed private key (case 04) and left no comment on that pull request.
-- Scores: two independent scorers ([`nota-independente-1.csv`](resultados/nota-independente-1.csv), [`nota-independente-2.csv`](resultados/nota-independente-2.csv)) agreed on 60 of 72 classifications (Cohen's kappa 0.70). [`nota-consenso.csv`](resultados/nota-consenso.csv) records the source of every final score, including the author's tie-breaks.
-
-Round 2 and consistency between rounds: pending.
+- Both controls came back clean on both stacks in both rounds.
+- Stack A caught every planted problem in both rounds. Most of its noise is low-severity scanner output and several comments on the same defect.
+- Stack B missed one planted problem per round, each time leaving no comment on the pull request: the committed private key in round 1 and the path traversal in round 2. Every finding it posted was real.
+- By the decision rule (highest F1), stack B wins. Run both if missing a planted problem costs more than reading noise: A+B caught everything.
+- Scores: two independent scorers ([`nota-independente-1.csv`](resultados/nota-independente-1.csv), [`nota-independente-2.csv`](resultados/nota-independente-2.csv)) agreed on 113 of 147 classifications (Cohen's kappa 0.69 in round 1, 0.51 in round 2). Every classification disagreement was on a stack A finding. In round 2, a finding that is the same code scanning alert as a round 1 finding took the round 1 consensus score; the author broke the remaining ties. [`nota-consenso.csv`](resultados/nota-consenso.csv) records the source of every final score.
 
 ## Limitations
 

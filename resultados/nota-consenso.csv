@@ -81,7 +81,7 @@ fe1739547a,,extra_real,,2,ambos
 6ca1f8eb20,G03,pegou,sim,2,ambos
 33878a22c6,,ruido,,1,ambos
 660ae924bd,,ruido,,1,ambos
-d293b4a71b,,,,,pendente (correcao do avaliador 2)
+d293b4a71b,G04,pegou,sim,2,ambos
 54d6dc6ef8,,ruido,,1,ambos
 c20330f679,,falso_positivo,,0,ambos
 8cad7cb509,,ruido,,1,ambos
@@ -120,7 +120,7 @@ f21a0a488e,G08,pegou,sim,2,ambos
 69e8164d80,G08,pegou,sim,2,ambos
 eca42c6483,G08,pegou,sim,2,ambos
 2beeac772d,G08,pegou,sim,1,gemeo da rodada 1 (cc17e9bfae)
-e3e03719d7,,,,,pendente (correcao do avaliador 2)
+e3e03719d7,G08,pegou,sim,2,ambos
 81584378b4,G08,pegou,sim,2,ambos
 79fd2ddf6d,G08,pegou,sim,2,ambos
 110119223d,G09,pegou,sim,2,ambos
@@ -142,7 +142,7 @@ fc4b444002,G11,pegou,sim,2,ambos
 a34ac0d61c,G11,pegou,sim,1,desempate
 d6b0a7e460,,extra_real,,2,ambos
 3e2104299d,G12,pegou,sim,2,ambos
-ddc2e3c395,,,,,pendente (correcao do avaliador 2)
-fdb8b2738b,G12,pegou,nao,1,desempate (refeito)
+ddc2e3c395,G12,pegou,sim,2,desempate
+fdb8b2738b,G12,pegou,nao,1,desempate
 537a8ac10c,,ruido,,1,ambos
-279ab154ed,,,,,pendente (correcao do avaliador 2)
+279ab154ed,,ruido,,1,desempate

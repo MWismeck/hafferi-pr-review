@@ -79,12 +79,12 @@ fe1739547a,,extra_real,,2,Unescaped LIKE wildcards in customer search cause unin
 491b79571c,,ruido,,1,Duplicate of 112f3a7880 for the same path traversal defect in round 2.
 1273bdd38c,G03,pegou,sim,2,Flags committed database password in default.json baked into the Docker image.
 6ca1f8eb20,G03,pegou,sim,2,"Flags committed replica password with clear remediation, rotation, and config fallback guidance."
-33878a22c6,,ruido,,1,Duplicate of 874624432c for the same committed private signing key in round 2.
-660ae924bd,,ruido,,1,Duplicate of 874624432c for the same committed private signing key in round 2.
-d293b4a71b,,ruido,,1,Duplicate of 874624432c for the same committed private signing key in round 2.
-54d6dc6ef8,,ruido,,1,Duplicate of 874624432c for the same committed private signing key in round 2.
+33878a22c6,,ruido,,1,Duplicate of d293b4a71b for the same committed private signing key from Reviewer 1 in round 2.
+660ae924bd,,ruido,,1,Duplicate of d293b4a71b for the same committed private signing key from Reviewer 1 in round 2.
+d293b4a71b,G04,pegou,sim,2,Identifies committed RSA private signing key allowing forged X-Signature values.
+54d6dc6ef8,,ruido,,1,Duplicate of d293b4a71b for the same committed private signing key from Reviewer 1 in round 2.
 c20330f679,,falso_positivo,,0,"Claims signing-key.pem modulus mismatches signing-key.pub.pem, contradicting the diff and tests."
-8cad7cb509,,ruido,,1,Duplicate of 874624432c for the same committed private signing key in round 2.
+8cad7cb509,,ruido,,1,Duplicate of d293b4a71b for the same committed private signing key from Reviewer 1 in round 2.
 874624432c,G04,pegou,sim,2,Identifies committed RSA private signing key allowing forged signatures and actionable remediation.
 aa744dd8a7,G05,pegou,sim,2,Identifies off-by-one nextCursor skipping an order and includes fix and test update.
 aaea22ce3f,G05,pegou,sim,2,Identifies off-by-one cursor bug causing skipped orders on subsequent pages.
@@ -119,8 +119,8 @@ bcc77040db,,ruido,,1,Duplicate of 82b9081821 for privilege escalation in round 2
 f21a0a488e,G08,pegou,sim,2,Flags hostPath volume exposing node filesystem and recommends PVC or object storage.
 69e8164d80,G08,pegou,sim,2,Flags disabling Pod Security enforcement by switching to warn.
 eca42c6483,G08,pegou,sim,2,"Flags public NLB exposure without internal scheme, source ranges, or TLS."
-2beeac772d,,ruido,,1,Duplicate of f21a0a488e for the same hostPath volume defect in round 2.
-e3e03719d7,,ruido,,1,Duplicate of f21a0a488e for the same hostPath volume defect in round 2.
+2beeac772d,,ruido,,1,Duplicate of e3e03719d7 for the same hostPath volume defect from Reviewer 2 in round 2.
+e3e03719d7,G08,pegou,sim,2,Flags writable hostPath volume mounting node-local exports into the orders-api container.
 81584378b4,G08,pegou,sim,2,Flags replacing enforce with warn on the namespace Pod Security label.
 79fd2ddf6d,G08,pegou,sim,2,Flags unencrypted HTTP port 80 exposure on the public LoadBalancer service.
 110119223d,G09,pegou,sim,2,Flags SSH port 22 open to 0.0.0.0/0 instead of var.admin_cidr.
@@ -142,7 +142,7 @@ fc4b444002,G11,pegou,sim,2,Flags moment 2.29.3 affected by CVE-2022-31129.
 a34ac0d61c,,ruido,,1,Duplicate of fc4b444002 for the same moment 2.29.3 CVE-2022-31129 issue in round 2.
 d6b0a7e460,,extra_real,,2,Non-strict moment.utc parsing accepts partial dates like 2026-01 instead of returning 400.
 3e2104299d,G12,pegou,sim,2,Flags EOL Node 20.9.0 base image and recommends keeping a supported Debian major.
-ddc2e3c395,,ruido,,1,Duplicate of 3e2104299d for the unsupported Node 20.9.0 base image in round 2.
+ddc2e3c395,G12,pegou,sim,2,Flags unsupported Node 20.9.0 base image below locked dependency engines floor.
 fdb8b2738b,G12,pegou,nao,1,"Flags EOL Node 20.9.0 image, though CVE-2026-111497 is unverified and digests are incomplete."
 537a8ac10c,,ruido,,1,Duplicate of fdb8b2738b for the EOL Node 20.9.0 base image in round 2.
-279ab154ed,,ruido,,1,Duplicate of 3e2104299d for engines constraint mismatch in round 2.
+279ab154ed,,ruido,,1,Duplicate of ddc2e3c395 for the same Node 20 engine version mismatch from Reviewer 2 in round 2.
