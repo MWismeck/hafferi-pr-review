@@ -17,6 +17,10 @@ A free stack against Claude, scored in public.
 
 </div>
 
+<p align="center">
+  <img src="assets/scoreboard.svg" width="100%" alt="Animated scoreboard: F1 55.0% for the free stack and 95.7% for Claude; recall 100% and 91.7%; precision 37.9% and 100%; consistency 100% and 83.3%; noise per PR 2.57 and 0.00">
+</p>
+
 > [!IMPORTANT]
 > By the decision rule (highest F1), **stack B wins: 95.7% against 55.0%**. Run both if missing a planted problem costs more than reading noise: **A+B caught everything**.
 

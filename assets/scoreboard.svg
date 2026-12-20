@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="hafferi pr review scoreboard: F1 55.0% for the free stack and 95.7% for Claude; recall 100% and 91.7%; precision 37.9% and 100%; consistency 100% and 83.3%; noise per PR 2.57 and 0.00">
+<defs><filter id="blur" x="-10%" y="-50%" width="120%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
+<radialGradient id="bg" cx="85%" cy="0%" r="90%"><stop offset="0%" stop-color="#1b1530"/><stop offset="100%" stop-color="#0d1117"/></radialGradient></defs>
+<style>text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+@keyframes t1{0%,1.54%{opacity:0;transform:translateY(12px)}6.15%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.t1{animation:t1 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes t2{0%,4.62%{opacity:0;transform:translateY(12px)}9.23%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.t2{animation:t2 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes lg{0%,8.46%{opacity:0;transform:translateY(12px)}13.08%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.lg{animation:lg 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes l0{0%,13.08%{opacity:0;transform:translateY(12px)}17.69%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.l0{animation:l0 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes tr0a{0%,13.08%{opacity:0;transform:translateY(0px)}15.38%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.tr0a{animation:tr0a 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes tr0b{0%,13.08%{opacity:0;transform:translateY(0px)}15.38%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.tr0b{animation:tr0b 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes ba0{0%,14.62%{transform:scaleX(0);opacity:1}23.08%{transform:scaleX(1);opacity:1}93.85%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+.ba0{transform-box:fill-box;transform-origin:left center;animation:ba0 13.0s cubic-bezier(.16,1,.3,1) infinite}
+@keyframes bb0{0%,15.77%{transform:scaleX(0);opacity:1}24.23%{transform:scaleX(1);opacity:1}93.85%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+.bb0{transform-box:fill-box;transform-origin:left center;animation:bb0 13.0s cubic-bezier(.16,1,.3,1) infinite}
+@keyframes va0{0%,21.54%{opacity:0;transform:translateY(0px)}24.62%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.va0{animation:va0 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes vb0{0%,22.69%{opacity:0;transform:translateY(0px)}25.77%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.vb0{animation:vb0 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes l1{0%,21.92%{opacity:0;transform:translateY(12px)}26.54%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.l1{animation:l1 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes tr1a{0%,21.92%{opacity:0;transform:translateY(0px)}24.23%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.tr1a{animation:tr1a 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes tr1b{0%,21.92%{opacity:0;transform:translateY(0px)}24.23%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.tr1b{animation:tr1b 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes ba1{0%,23.46%{transform:scaleX(0);opacity:1}31.92%{transform:scaleX(1);opacity:1}93.85%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+.ba1{transform-box:fill-box;transform-origin:left center;animation:ba1 13.0s cubic-bezier(.16,1,.3,1) infinite}
+@keyframes bb1{0%,24.62%{transform:scaleX(0);opacity:1}33.08%{transform:scaleX(1);opacity:1}93.85%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+.bb1{transform-box:fill-box;transform-origin:left center;animation:bb1 13.0s cubic-bezier(.16,1,.3,1) infinite}
+@keyframes va1{0%,30.38%{opacity:0;transform:translateY(0px)}33.46%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.va1{animation:va1 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes vb1{0%,31.54%{opacity:0;transform:translateY(0px)}34.62%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.vb1{animation:vb1 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes l2{0%,30.77%{opacity:0;transform:translateY(12px)}35.38%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.l2{animation:l2 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes tr2a{0%,30.77%{opacity:0;transform:translateY(0px)}33.08%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.tr2a{animation:tr2a 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes tr2b{0%,30.77%{opacity:0;transform:translateY(0px)}33.08%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.tr2b{animation:tr2b 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes ba2{0%,32.31%{transform:scaleX(0);opacity:1}40.77%{transform:scaleX(1);opacity:1}93.85%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+.ba2{transform-box:fill-box;transform-origin:left center;animation:ba2 13.0s cubic-bezier(.16,1,.3,1) infinite}
+@keyframes bb2{0%,33.46%{transform:scaleX(0);opacity:1}41.92%{transform:scaleX(1);opacity:1}93.85%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+.bb2{transform-box:fill-box;transform-origin:left center;animation:bb2 13.0s cubic-bezier(.16,1,.3,1) infinite}
+@keyframes va2{0%,39.23%{opacity:0;transform:translateY(0px)}42.31%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.va2{animation:va2 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes vb2{0%,40.38%{opacity:0;transform:translateY(0px)}43.46%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.vb2{animation:vb2 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes l3{0%,39.62%{opacity:0;transform:translateY(12px)}44.23%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.l3{animation:l3 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes tr3a{0%,39.62%{opacity:0;transform:translateY(0px)}41.92%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.tr3a{animation:tr3a 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes tr3b{0%,39.62%{opacity:0;transform:translateY(0px)}41.92%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.tr3b{animation:tr3b 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes ba3{0%,41.15%{transform:scaleX(0);opacity:1}49.62%{transform:scaleX(1);opacity:1}93.85%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+.ba3{transform-box:fill-box;transform-origin:left center;animation:ba3 13.0s cubic-bezier(.16,1,.3,1) infinite}
+@keyframes bb3{0%,42.31%{transform:scaleX(0);opacity:1}50.77%{transform:scaleX(1);opacity:1}93.85%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+.bb3{transform-box:fill-box;transform-origin:left center;animation:bb3 13.0s cubic-bezier(.16,1,.3,1) infinite}
+@keyframes va3{0%,48.08%{opacity:0;transform:translateY(0px)}51.15%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.va3{animation:va3 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes vb3{0%,49.23%{opacity:0;transform:translateY(0px)}52.31%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.vb3{animation:vb3 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes nz{0%,50.77%{opacity:0;transform:translateY(12px)}55.38%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.nz{animation:nz 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes gw{0%,57.69%{opacity:0}60.77%{opacity:.9}68.46%{opacity:.25}93.85%{opacity:.25}100%{opacity:0}}
+.gw{animation:gw 13.0s ease-out infinite}
+@keyframes bn{0%,57.69%{opacity:0;transform:translateY(16px)}61.54%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.bn{animation:bn 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes ft{0%,62.31%{opacity:0;transform:translateY(0px)}66.92%{opacity:1;transform:translateY(0)}93.85%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+.ft{animation:ft 13.0s cubic-bezier(.2,.8,.2,1) infinite}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;opacity:1!important;transform:none!important}}</style>
+<rect width="1200" height="630" rx="18" fill="url(#bg)"/>
+<text x="80" y="78" class="t1" font-size="42" font-weight="800" fill="#e6edf3">hafferi <tspan fill="#8b949e">·</tspan> pr review</text>
+<text x="80" y="112" class="t2" font-size="19" fill="#8b949e">Same pull requests. Planted issues. A free stack against Claude, scored blind.</text>
+<g class="lg"><rect x="80" y="140" width="14" height="14" rx="3" fill="#3fb950"/><text x="102" y="152" font-size="16" fill="#e6edf3">A · free stack</text><rect x="250" y="140" width="14" height="14" rx="3" fill="#a371f7"/><text x="272" y="152" font-size="16" fill="#e6edf3">B · Claude</text></g>
+<text x="80" y="220" class="l0" font-size="20" font-weight="700" fill="#e6edf3">F1</text>
+<rect x="300" y="194" width="640" height="18" rx="9" fill="#161b22" class="tr0a"/>
+<rect x="300" y="220" width="640" height="18" rx="9" fill="#161b22" class="tr0b"/>
+<rect x="300" y="194" width="352.0" height="18" rx="9" fill="#3fb950" class="ba0"/>
+<rect x="300" y="220" width="612.5" height="18" rx="9" fill="#a371f7" class="bb0"/>
+<text x="664.0" y="209" class="va0" font-size="16" font-weight="700" fill="#3fb950">55.0%</text>
+<text x="924.5" y="235" class="vb0" font-size="16" font-weight="700" fill="#a371f7">95.7%</text>
+<text x="80" y="292" class="l1" font-size="20" font-weight="700" fill="#e6edf3">Recall</text>
+<rect x="300" y="266" width="640" height="18" rx="9" fill="#161b22" class="tr1a"/>
+<rect x="300" y="292" width="640" height="18" rx="9" fill="#161b22" class="tr1b"/>
+<rect x="300" y="266" width="640.0" height="18" rx="9" fill="#3fb950" class="ba1"/>
+<rect x="300" y="292" width="586.9" height="18" rx="9" fill="#a371f7" class="bb1"/>
+<text x="952.0" y="281" class="va1" font-size="16" font-weight="700" fill="#3fb950">100%</text>
+<text x="898.9" y="307" class="vb1" font-size="16" font-weight="700" fill="#a371f7">91.7%</text>
+<text x="80" y="364" class="l2" font-size="20" font-weight="700" fill="#e6edf3">Precision</text>
+<rect x="300" y="338" width="640" height="18" rx="9" fill="#161b22" class="tr2a"/>
+<rect x="300" y="364" width="640" height="18" rx="9" fill="#161b22" class="tr2b"/>
+<rect x="300" y="338" width="242.6" height="18" rx="9" fill="#3fb950" class="ba2"/>
+<rect x="300" y="364" width="640.0" height="18" rx="9" fill="#a371f7" class="bb2"/>
+<text x="554.6" y="353" class="va2" font-size="16" font-weight="700" fill="#3fb950">37.9%</text>
+<text x="952.0" y="379" class="vb2" font-size="16" font-weight="700" fill="#a371f7">100%</text>
+<text x="80" y="436" class="l3" font-size="20" font-weight="700" fill="#e6edf3">Consistency</text>
+<rect x="300" y="410" width="640" height="18" rx="9" fill="#161b22" class="tr3a"/>
+<rect x="300" y="436" width="640" height="18" rx="9" fill="#161b22" class="tr3b"/>
+<rect x="300" y="410" width="640.0" height="18" rx="9" fill="#3fb950" class="ba3"/>
+<rect x="300" y="436" width="533.1" height="18" rx="9" fill="#a371f7" class="bb3"/>
+<text x="952.0" y="425" class="va3" font-size="16" font-weight="700" fill="#3fb950">100%</text>
+<text x="845.1" y="451" class="vb3" font-size="16" font-weight="700" fill="#a371f7">83.3%</text>
+<g class="nz"><text x="80" y="504" font-size="20" font-weight="700" fill="#e6edf3">Noise per PR</text><text x="300" y="504" font-size="20" font-weight="700" fill="#3fb950">2.57</text><text x="370" y="504" font-size="16" fill="#8b949e">vs</text><text x="400" y="504" font-size="20" font-weight="700" fill="#a371f7">0.00</text></g>
+<rect x="76" y="526" width="1048" height="58" rx="14" fill="#a371f7" class="gw" filter="url(#blur)"/>
+<g class="bn"><rect x="80" y="530" width="1040" height="50" rx="12" fill="#1f1530" stroke="#a371f7" stroke-width="2"/><text x="600" y="562" text-anchor="middle" font-size="21" font-weight="800" fill="#e6edf3">B wins on F1 <tspan fill="#8b949e">·</tspan> <tspan fill="#3fb950">A caught every planted issue</tspan> <tspan fill="#8b949e">·</tspan> A+B caught everything</text></g>
+<text x="600" y="616" text-anchor="middle" class="ft" font-size="14" fill="#8b949e">56 pull requests · 147 findings · sealed answer key · 2 independent scorers</text>
+</svg>

@@ -15,6 +15,7 @@ B (Claude through claude-code-action with the code-review plugin).
 - scripts/: mirror.sh, open-prs.sh and reveal.sh (bash, Git Bash on Windows and Linux); collect.py, scoreboard.py and build-scoring-prompt.py (Python 3, standard library only + gh CLI). build-scoring-prompt.py writes the blind prompt for independent scorers to docs/, with no hint of which reviewer is which. reveal.sh checks the answer key SHA-256 against the README, requires every finding to be scored and copies the answer key and blind key into results/.
 - results/: prs.csv (written by open-prs.sh); findings.csv, runs.csv and to-score.csv (written by collect.py; scores typed into to-score.csv are kept); scorer-N.csv (each independent scorer); consensus.csv (source of every final score); SCOREBOARD.md and SCOREBOARD-scorer-N.md (generated, never edited by hand); answer-key.sealed.yaml (the sealed original, Portuguese, byte-identical), answer-key.yaml (its English translation, used for scoring) and blind-key.json.
 - verdict values: caught, real_extra, false_positive, noise. usefulness: 0, 1 or 2. severity_ok: yes or no.
+- assets/: images for the README; scoreboard.svg is an animated scoreboard (CSS only, respects prefers-reduced-motion) whose numbers must match results/SCOREBOARD.md.
 - RULES.md: review rules, the same for both stacks.
 - docs/: local notes on ideas and decisions. Ignored by git, never pushed.
 
