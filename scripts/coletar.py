@@ -2,7 +2,8 @@
 
 Writes:
   resultados/achados.csv     one row per finding, with stack and links
-  resultados/execucoes.csv   one row per PR: minutes until the stack finished and finding count
+  resultados/execucoes.csv   one row per PR: minutes until the stack finished, finding count and
+                             cost reported by the Claude run (total_cost_usd in its log)
   resultados/para-nota.csv   blind copy for scoring: no stack, bot names or links
   <private>/chave-cega.json  which stack is "Reviewer 1" or "Reviewer 2" in each case
 
@@ -32,7 +33,9 @@ FINDING_FIELDS = [
     "texto", *SCORE_FIELDS, "minutos", "custo_usd", "link_comentario",
 ]
 BLIND_FIELDS = ["row_id", "caso", "rodada", "revisor_cego", "arquivo", "linha", "texto", *SCORE_FIELDS]
-RUN_FIELDS = ["caso", "rodada", "stack", "url", "status", "minutos", "achados"]
+RUN_FIELDS = ["caso", "rodada", "stack", "url", "status", "minutos", "achados", "custo_usd"]
+COSTED_STACKS = {"claude"}
+COST_PATTERN = re.compile(r'"total_cost_usd":\s*([0-9.eE+-]+)')
 REVIEWERS = ("Reviewer 1", "Reviewer 2")
 
 META_COMMENTS = [
@@ -55,6 +58,7 @@ TOOL_NAMES = re.compile(
 class Api(Protocol):
     def get(self, path: str) -> Any: ...
     def get_all(self, path: str) -> list[Any]: ...
+    def run_log(self, repo: str, run_id: int) -> str: ...
 
 
 class GhApi:
@@ -70,6 +74,14 @@ class GhApi:
     def get_all(self, path: str) -> list[Any]:
         pages = self._run("--paginate", "--slurp", path)
         return [item for page in pages for item in page]
+
+    def run_log(self, repo: str, run_id: int) -> str:
+        result = subprocess.run(
+            ["gh", "run", "view", str(run_id), "-R", repo, "--log"], capture_output=True, text=True, encoding="utf-8",
+        )
+        if result.returncode != 0:
+            raise RuntimeError(f"gh run view {run_id} failed: {result.stderr.strip()}")
+        return result.stdout
 
 
 @dataclass
@@ -99,6 +111,7 @@ class PrResult:
     findings: list[Finding] = field(default_factory=list)
     minutes: float | None = None
     finished: bool = False
+    cost: float | None = None
 
 
 def parse_time(value: str) -> datetime:
@@ -186,12 +199,26 @@ def is_finished(raw: dict[str, Any]) -> bool:
     return bool(runs) and all(run.get("completed_at") for run in runs)
 
 
+def cost_from_log(log: str) -> float | None:
+    values = [float(value) for value in COST_PATTERN.findall(log)]
+    return round(sum(values), 4) if values else None
+
+
+def run_cost(api: Api, pr: PullRequest, head_sha: str) -> float | None:
+    runs = api.get(f"repos/{pr.repo}/actions/runs?head_sha={head_sha}&event=pull_request&per_page=100")
+    costs = [cost_from_log(api.run_log(pr.repo, run["id"])) for run in runs["workflow_runs"]]
+    known = [cost for cost in costs if cost is not None]
+    return round(sum(known), 4) if known else None
+
+
 def collect(api: Api, prs: list[PullRequest]) -> list[PrResult]:
     results = []
     for pr in prs:
         raw = fetch_raw(api, pr)
+        finished = is_finished(raw)
+        cost = run_cost(api, pr, raw["pull"]["head"]["sha"]) if finished and pr.stack in COSTED_STACKS else None
         results.append(PrResult(
-            pr=pr, findings=extract_findings(raw), minutes=minutes_to_finish(raw), finished=is_finished(raw),
+            pr=pr, findings=extract_findings(raw), minutes=minutes_to_finish(raw), finished=finished, cost=cost,
         ))
     return results
 
@@ -242,16 +269,17 @@ def build_rows(
         pr = result.pr
         reviewer = key[pr.caso][pr.stack]
         minutes = "" if result.minutes is None or not result.finished else result.minutes
+        cost = "" if result.cost is None else result.cost
         runs.append({"caso": pr.caso, "rodada": pr.rodada, "stack": pr.stack, "url": pr.url,
                      "status": "concluida" if result.finished else "pendente",
-                     "minutos": minutes, "achados": len(result.findings)})
+                     "minutos": minutes, "achados": len(result.findings), "custo_usd": cost})
         for finding in result.findings:
             rid = row_id(finding.link)
             score = {name: scores.get(rid, {}).get(name, "") for name in SCORE_FIELDS}
             common = {"row_id": rid, "caso": pr.caso, "rodada": pr.rodada, "revisor_cego": reviewer,
                       "arquivo": finding.arquivo, "linha": finding.linha, **score}
             findings.append({**common, "stack": pr.stack, "fonte": finding.fonte, "tipo": finding.tipo,
-                             "texto": finding.texto, "minutos": minutes, "custo_usd": "",
+                             "texto": finding.texto, "minutos": minutes, "custo_usd": cost,
                              "link_comentario": finding.link})
             blind.append({**common, "texto": blind_text(finding.texto)})
     order = lambda row: (row["caso"], int(row["rodada"]), row.get("revisor_cego", ""), row["arquivo"], row["linha"])

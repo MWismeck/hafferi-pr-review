@@ -65,6 +65,19 @@ SYNTHETIC = {
 }
 
 
+CLAUDE_LOG = (
+    'review\tRun claude\t2026-12-19T22:39:04.3150687Z   "type": "result",\n'
+    'review\tRun claude\t2026-12-19T22:39:04.3151856Z   "total_cost_usd": 0.04774697500000001,\n'
+)
+
+
+class CostTest(unittest.TestCase):
+    def test_reads_total_cost_from_the_run_log(self):
+        self.assertEqual(coletar.cost_from_log(CLAUDE_LOG), 0.0477)
+        self.assertEqual(coletar.cost_from_log(CLAUDE_LOG + CLAUDE_LOG), 0.0955)
+        self.assertIsNone(coletar.cost_from_log("no result line"))
+
+
 class FixtureApi:
     def __init__(self, routes):
         self.routes = routes
@@ -80,6 +93,9 @@ class FixtureApi:
 
     def get_all(self, path):
         return self._match(path)
+
+    def run_log(self, repo, run_id):
+        return self._match(f"{repo}/logs/{run_id}")
 
 
 def smoke_routes(stack, number):
@@ -176,6 +192,9 @@ class MainTest(unittest.TestCase):
                 r"review-free/commits/.+/check-runs": {"check_runs": SYNTHETIC["check_runs"]},
                 r"review-free/code-scanning": SYNTHETIC["code_scanning"],
                 **smoke_routes("claude", 1),
+                r"review-claude/actions/runs\?head_sha=": {"workflow_runs": [{"id": 11}, {"id": 12}]},
+                r"review-claude/logs/11$": CLAUDE_LOG,
+                r"review-claude/logs/12$": "cancelled before Claude ran",
             }
             argv = ["--prs", str(prs), "--out", str(tmp / "out"), "--private", str(tmp / "private")]
             self.assertEqual(coletar.main(argv, api=FixtureApi(routes)), 0)
@@ -193,8 +212,8 @@ class MainTest(unittest.TestCase):
             self.assertNotIn("link_comentario", blind[0])
             self.assertTrue(all("github.com" not in row["texto"] for row in blind))
             self.assertEqual(
-                [(r["stack"], r["status"], r["minutos"], r["achados"]) for r in runs],
-                [("free", "pendente", "", "4"), ("claude", "concluida", "1.1", "0")],
+                [(r["stack"], r["status"], r["minutos"], r["achados"], r["custo_usd"]) for r in runs],
+                [("free", "pendente", "", "4", ""), ("claude", "concluida", "1.1", "0", "0.0477")],
             )
 
             blind[0]["classificacao"] = "pegou"
