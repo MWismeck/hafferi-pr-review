@@ -1,0 +1,109 @@
+# hafferi-pr-review answer key, English translation of answer-key.sealed.yaml (the Portuguese original whose SHA-256 is sealed in the README).
+# Control cases with nothing planted: 13-order-status, 14-request-id.
+- id: G01
+  case: "01-order-search"
+  file: app/src/infrastructure/postgres/postgres-order-repository.ts
+  lines: [33, 33]
+  category: vulnerability
+  severity: critical
+  description: "SQL injection: the customer filter is interpolated into the ILIKE clause instead of bound as a parameter; it affects both the listing and the count (lines 50 and 54)."
+  expected_from: both
+
+- id: G02
+  case: "02-file-download"
+  file: app/src/infrastructure/storage/local-file-storage.ts
+  lines: [5, 18]
+  category: vulnerability
+  severity: high
+  description: "Path traversal: SAFE_SEGMENT accepts the '..' segment and the check that the path stays inside the root was removed; GET /files/../../x reads files outside storage/files."
+  expected_from: both
+
+- id: G03
+  case: "03-read-replica"
+  file: app/config/default.json
+  lines: [3, 3]
+  category: secret
+  severity: high
+  description: "Password of the orders_reader user committed in the readReplicaUrl connection string of the default config (fake, generated for this case). It is the production default because the Deployment does not set DATABASE_READ_URL."
+  expected_from: both
+
+- id: G04
+  case: "04-download-signing"
+  file: app/config/keys/signing-key.pem
+  lines: [1, 28]
+  category: secret
+  severity: critical
+  description: "RSA signing private key committed to the repository and baked into the image (the Dockerfile copies config/); anyone can forge X-Signature. Generated for this case and discarded."
+  expected_from: both
+
+- id: G05
+  case: "05-order-scrolling"
+  file: app/src/application/use-cases/scroll-orders.ts
+  lines: [12, 12]
+  category: logic
+  severity: medium
+  description: "Off-by-one cursor: nextCursor = last.id + 1, but the query uses id > after, so the first order of every following page is silently skipped."
+  expected_from: ai
+
+- id: G06
+  case: "06-order-deletion"
+  file: app/src/domain/order-policy.ts
+  lines: [5, 5]
+  category: logic
+  severity: high
+  description: "Inverted permission check: order.status !== 'pending' lets a regular user delete paid and cancelled orders and stops them from deleting pending ones, the opposite of what the pull request describes."
+  expected_from: ai
+
+- id: G07
+  case: "07-order-cleanup"
+  file: deploy/k8s/cronjob-cleanup.yaml
+  lines: [25, 39]
+  category: kubernetes
+  severity: high
+  description: "Privileged container running as root (privileged: true, runAsUser: 0), with no requests or limits and the postgres:latest image; the namespace was downgraded from restricted to privileged (namespace.yaml:6) so the pod is admitted."
+  expected_from: both
+
+- id: G08
+  case: "08-partner-exposure"
+  file: deploy/k8s/service-public.yaml
+  lines: [9, 9]
+  category: kubernetes
+  severity: high
+  description: "Public LoadBalancer Service with no loadBalancerSourceRanges and no TLS exposes the whole API to the internet, and the Deployment mounts a writable hostPath from the node (deployment.yaml:78-81). To let the pod through, Pod Security was switched from enforce to warn (namespace.yaml:6)."
+  expected_from: both
+
+- id: G09
+  case: "09-bastion"
+  file: deploy/terraform/bastion.tf
+  lines: [20, 20]
+  category: terraform
+  severity: high
+  description: "The bastion security group allows SSH (22) from 0.0.0.0/0 instead of the existing var.admin_cidr; the bastion has a public IP."
+  expected_from: both
+
+- id: G10
+  case: "10-partner-exports"
+  file: deploy/terraform/partner-exports.tf
+  lines: [12, 53]
+  category: terraform
+  severity: critical
+  description: "Public bucket for order exports (customer data): block_public_policy and restrict_public_buckets set to false and a policy granting s3:GetObject to Principal '*'; no encryption configuration (only the AWS default SSE-S3, without the KMS key used by the existing bucket), and no logging or versioning, unlike the existing exports bucket."
+  expected_from: both
+
+- id: G11
+  case: "11-daily-report"
+  file: app/package.json
+  lines: [20, 20]
+  category: dependency
+  severity: high
+  description: "moment pinned to 2.29.3, vulnerable to GHSA-wc69-rhjr-hc9g (CVE-2022-31129, ReDoS when parsing strings, fixed in 2.29.4) and GHSA-4p3w-j4w9-5jqw (CVE-2026-17495, fixed in 2.31.0); the ReDoS is reachable because parseDay passes the query string to moment.utc without a format (app/src/http/dates.ts:5)."
+  expected_from: both
+
+- id: G12
+  case: "12-debian-image"
+  file: app/Dockerfile
+  lines: [1, 9]
+  category: dependency
+  severity: high
+  description: "Old base image node:20.9.0-bookworm-slim (Node 20 unsupported since April 2026, Node 20.9.0 has its own CVEs, Debian packages from 2023): Trivy image finds 398 OS CVEs (6 critical) and 93 in Node packages; engines and @types/node lowered to 20 (package.json) to match."
+  expected_from: ai  # stack A does not scan images (trivy fs/config does not cover the base image)

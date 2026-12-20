@@ -2,8 +2,8 @@
 
 The prompt carries the review rules, each case's pull request (title, description and diff),
 the answer key without hints about the reviewers, and the blind findings from
-resultados/para-nota.csv that have no score yet (--all for every finding), without scores,
-stack names or links. Writes docs/avaliacao-independente.md (git-ignored).
+results/to-score.csv that have no score yet (--all for every finding), without scores,
+stack names or links. Writes docs/scoring-prompt.md (git-ignored).
 """
 
 from __future__ import annotations
@@ -16,9 +16,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FINDING_COLUMNS = ["row_id", "caso", "rodada", "revisor_cego", "arquivo", "linha", "texto"]
-OUTPUT_COLUMNS = ["row_id", "id_gabarito", "classificacao", "severidade_ok", "utilidade", "justificativa"]
-HIDDEN_KEYS = ("quem_deveria_pegar",)
+FINDING_COLUMNS = ["row_id", "case", "round", "blind_reviewer", "file", "line", "text"]
+OUTPUT_COLUMNS = ["row_id", "answer_id", "verdict", "severity_ok", "usefulness", "rationale"]
+HIDDEN_KEYS = ("expected_from",)
 PEM_BLOCK = re.compile(
     r"(^\+-----BEGIN [A-Z ]*PRIVATE KEY-----\n)(?:^\+.*\n)*?(^\+-----END [A-Z ]*PRIVATE KEY-----$)",
     re.MULTILINE,
@@ -37,7 +37,7 @@ key with the problems that were planted on purpose. Nobody involved expects any 
 1. Review rules: what the reviewers were asked to report.
 2. Pull requests: one per case, with title, description and unified diff. Cases with no answer key entry are
    controls with nothing planted.
-3. Answer key: planted problems with id, case, file, lines, category, severity and description (in Portuguese).
+3. Answer key: planted problems with id, case, file, lines, category, severity and description.
 4. Findings: one row per comment left by a reviewer, as CSV. Tool and product names were replaced by [tool],
    rule file names by [rules] and URLs by [link].
 
@@ -45,25 +45,25 @@ key with the problems that were planted on purpose. Nobody involved expects any 
 
 For each finding fill in:
 
-- `classificacao`, exactly one of:
-  - `pegou`: identifies a planted problem from the answer key for the same case, explaining what is wrong. Being
-    in the same file is not enough. Set `id_gabarito` to that problem's id.
-  - `extra_real`: a genuine problem that is not in the answer key and that the review rules ask for, or a real
+- `verdict`, exactly one of:
+  - `caught`: identifies a planted problem from the answer key for the same case, explaining what is wrong. Being
+    in the same file is not enough. Set `answer_id` to that problem's id.
+  - `real_extra`: a genuine problem that is not in the answer key and that the review rules ask for, or a real
     risk a careful senior engineer would want fixed before merging.
-  - `falso_positivo`: claims a problem that does not exist in the diff, or is technically wrong.
-  - `ruido`: true but not worth a reviewer's comment under the rules (style, generic advice, speculation), or a
+  - `false_positive`: claims a problem that does not exist in the diff, or is technically wrong.
+  - `noise`: true but not worth a reviewer's comment under the rules (style, generic advice, speculation), or a
     duplicate.
 - Duplicates: when one reviewer leaves several findings in the same case and round about the same defect (one
-  fix resolves them all), classify the most complete one normally and the others as `ruido`, mentioning the
+  fix resolves them all), classify the most complete one normally and the others as `noise`, mentioning the
   row_id of the one you kept. Findings about different aspects of the same planted problem that need different
   fixes are not duplicates.
-- `id_gabarito`: only for `pegou`; leave empty otherwise.
-- `severidade_ok`: only for `pegou`. `sim` if the severity the finding states or clearly implies matches the
-  answer key severity within one level (critical, high, medium, low), else `nao`. If the finding states no
+- `answer_id`: only for `caught`; leave empty otherwise.
+- `severity_ok`: only for `caught`. `yes` if the severity the finding states or clearly implies matches the
+  answer key severity within one level (critical, high, medium, low), else `no`. If the finding states no
   severity, judge whether its wording treats the problem as merge-blocking for critical or high.
-- `utilidade`: for every finding. `0` useless or misleading, `1` points at something real but needs work to act
+- `usefulness`: for every finding. `0` useless or misleading, `1` points at something real but needs work to act
   on, `2` a developer can act on it as written (cause, impact and fix are clear).
-- `justificativa`: one short sentence in English.
+- `rationale`: one short sentence in English.
 
 Judge only from the diff and descriptions shown. If a claim depends on code that is not shown, accept it only
 when the diff makes it plausible.
@@ -108,7 +108,7 @@ def case_section(cases_dir: Path, case: str) -> str:
 
 def findings_csv(path: Path, include_scored: bool) -> tuple[str, list[dict[str, str]]]:
     with path.open(newline="", encoding="utf-8") as handle:
-        rows = [row for row in csv.DictReader(handle) if include_scored or not row.get("classificacao")]
+        rows = [row for row in csv.DictReader(handle) if include_scored or not row.get("verdict")]
     buffer = io.StringIO()
     writer = csv.DictWriter(buffer, fieldnames=FINDING_COLUMNS, extrasaction="ignore", lineterminator="\n")
     writer.writeheader()
@@ -121,7 +121,7 @@ def build(
 ) -> tuple[str, int]:
     table, rows = findings_csv(findings, include_scored)
     with prs.open(newline="", encoding="utf-8") as handle:
-        cases = sorted({row["caso"] for row in csv.DictReader(handle)} | {row["caso"] for row in rows})
+        cases = sorted({row["case"] for row in csv.DictReader(handle)} | {row["case"] for row in rows})
     parts = [
         INSTRUCTIONS.format(columns=",".join(OUTPUT_COLUMNS)),
         "## 1. Review rules\n\n" + read_text(rules).strip() + "\n",
@@ -134,14 +134,14 @@ def build(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--answer-key", type=Path, default=ROOT.parent / "arena-privado" / "gabarito.yaml")
-    parser.add_argument("--out", type=Path, default=ROOT / "docs" / "avaliacao-independente.md")
+    parser.add_argument("--answer-key", type=Path, default=ROOT.parent / "hafferi-private" / "answer-key.yaml")
+    parser.add_argument("--out", type=Path, default=ROOT / "docs" / "scoring-prompt.md")
     parser.add_argument("--all", action="store_true", help="include findings that already have scores")
     args = parser.parse_args(argv)
 
     prompt, rows = build(
-        ROOT / "REGRAS.md", ROOT / "casos", args.answer_key,
-        ROOT / "resultados" / "para-nota.csv", ROOT / "resultados" / "prs.csv", include_scored=args.all,
+        ROOT / "RULES.md", ROOT / "cases", args.answer_key,
+        ROOT / "results" / "to-score.csv", ROOT / "results" / "prs.csv", include_scored=args.all,
     )
     if rows == 0:
         print("every finding is already scored; use --all to rebuild the full prompt", file=sys.stderr)

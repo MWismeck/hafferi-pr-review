@@ -20,14 +20,14 @@ README_TEXT="Demo orders service."
 destination() {
   local file=$1
   case $file in
-    REGRAS.md) [[ $STACK == claude ]] && echo CLAUDE.md || echo REGRAS.md ;;
+    RULES.md) [[ $STACK == claude ]] && echo CLAUDE.md || echo RULES.md ;;
     stacks/"$STACK"/*) echo "${file#stacks/"$STACK"/}" ;;
     *) echo "$file" ;;
   esac
 }
 
 mapfile -t FILES < <(
-  git -C "$ROOT" ls-files --cached --others --exclude-standard -- app deploy REGRAS.md "stacks/$STACK" |
+  git -C "$ROOT" ls-files --cached --others --exclude-standard -- app deploy RULES.md "stacks/$STACK" |
     grep -v '/\.gitkeep$' | sort -u
 )
 

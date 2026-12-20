@@ -1,33 +1,33 @@
 {
-  "01-busca-pedidos": {
+  "01-order-search": {
     "claude": "Reviewer 1",
     "free": "Reviewer 2"
   },
-  "02-download-arquivos": {
+  "02-file-download": {
     "claude": "Reviewer 2",
     "free": "Reviewer 1"
   },
-  "03-replica-leitura": {
+  "03-read-replica": {
     "claude": "Reviewer 2",
     "free": "Reviewer 1"
   },
-  "04-assinatura-downloads": {
+  "04-download-signing": {
     "claude": "Reviewer 2",
     "free": "Reviewer 1"
   },
-  "05-scroll-pedidos": {
+  "05-order-scrolling": {
     "claude": "Reviewer 1",
     "free": "Reviewer 2"
   },
-  "06-exclusao-pedidos": {
+  "06-order-deletion": {
     "claude": "Reviewer 2",
     "free": "Reviewer 1"
   },
-  "07-limpeza-pedidos": {
+  "07-order-cleanup": {
     "claude": "Reviewer 1",
     "free": "Reviewer 2"
   },
-  "08-exposicao-parceiros": {
+  "08-partner-exposure": {
     "claude": "Reviewer 1",
     "free": "Reviewer 2"
   },
@@ -35,19 +35,19 @@
     "claude": "Reviewer 2",
     "free": "Reviewer 1"
   },
-  "10-exports-parceiros": {
+  "10-partner-exports": {
     "claude": "Reviewer 1",
     "free": "Reviewer 2"
   },
-  "11-relatorio-diario": {
+  "11-daily-report": {
     "claude": "Reviewer 1",
     "free": "Reviewer 2"
   },
-  "12-imagem-debian": {
+  "12-debian-image": {
     "claude": "Reviewer 1",
     "free": "Reviewer 2"
   },
-  "13-status-pedidos": {
+  "13-order-status": {
     "claude": "Reviewer 1",
     "free": "Reviewer 2"
   },

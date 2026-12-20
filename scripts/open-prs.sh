@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: $0 CASE ROUND [--dry-run]   e.g. $0 13-status-pedidos 1" >&2
+  echo "usage: $0 CASE ROUND [--dry-run]   e.g. $0 13-order-status 1" >&2
   exit 2
 }
 
@@ -15,9 +15,9 @@ DRY_RUN=false
 
 ROOT=$(git -C "$(dirname "$0")/.." rev-parse --show-toplevel)
 OWNER=${OWNER:-$(gh api user --jq .login)}
-PATCH="$ROOT/casos/$CASE.patch"
-PR_TEXT="$ROOT/casos/$CASE.pr.md"
-LEDGER="$ROOT/resultados/prs.csv"
+PATCH="$ROOT/cases/$CASE.patch"
+PR_TEXT="$ROOT/cases/$CASE.pr.md"
+LEDGER="$ROOT/results/prs.csv"
 STACKS=(free claude)
 
 [[ -f $PATCH && -f $PR_TEXT ]] || { echo "missing $PATCH or $PR_TEXT" >&2; exit 1; }
@@ -61,7 +61,7 @@ for stack in "${STACKS[@]}"; do
   git -C "$WORK/$stack" push --quiet -u origin "$BRANCH"
 done
 
-[[ -f $LEDGER ]] || echo "caso,rodada,stack,repo,numero,url,aberta_em" > "$LEDGER"
+[[ -f $LEDGER ]] || echo "case,round,stack,repo,number,url,opened_at" > "$LEDGER"
 for stack in "${STACKS[@]}"; do
   repo="$OWNER/hafferi-pr-review-$stack"
   url=$(gh pr create -R "$repo" --base main --head "$BRANCH" --title "$TITLE" --body "$BODY")

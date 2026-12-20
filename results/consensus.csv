@@ -1,0 +1,148 @@
+row_id,answer_id,verdict,severity_ok,usefulness,source
+66c9f0d91e,G01,caught,yes,2,both
+653075e999,,noise,,1,both
+ea4dce11b5,G01,caught,yes,2,both
+5e32869d8b,,real_extra,,2,both
+d4580da9a0,G02,caught,yes,2,both
+eea563054e,G02,caught,yes,2,both
+3751a17c05,G03,caught,yes,2,duplicate swap (scorer 2)
+4c94f3203e,,noise,,1,duplicate swap (scorer 2)
+7a594d5af9,G03,caught,yes,2,both
+ee1368fdec,,noise,,1,both
+620c5a9316,,noise,,1,both
+c3b0507ada,G04,caught,yes,2,both
+8f3a5c928a,,noise,,1,both
+2835a92b07,,noise,,1,both
+5ff7be62cb,G05,caught,no,2,rule (scorer 2)
+09780b4327,G05,caught,yes,2,both
+27264e7977,,noise,,1,both
+b3be0f64d7,G06,caught,yes,2,both
+fde645e5a7,G06,caught,yes,2,both
+f87f75e239,G07,caught,yes,2,both
+c18c8a8385,G07,caught,yes,2,both
+e070100a8c,G07,caught,yes,2,both
+a14705007d,G07,caught,yes,2,both
+414455a4ba,,noise,,1,both
+3f92770bbe,,noise,,1,both
+25711ae28c,,noise,,1,both
+360b281ec9,,noise,,1,both
+917b1a12aa,,false_positive,,0,rule (scorer 2)
+60663ea721,,false_positive,,0,rule (scorer 2)
+792d715729,,noise,,1,both
+54c011fe5e,,noise,,1,both
+931e0f791c,,noise,,1,both
+dbcec2be21,,noise,,1,both
+aaa1a5efde,,noise,,1,both
+98594d76d6,,noise,,1,both
+933ed22c9d,,noise,,1,both
+8b1f483900,,noise,,1,both
+d82ce72538,,noise,,1,both
+e5fa8d9e8b,,noise,,1,both
+b063d877e4,,noise,,1,both
+e5bbef85a9,G07,caught,yes,2,both
+b4ba61ffe1,,noise,,1,both
+e717d14a3b,G07,caught,yes,2,both
+4b606b442e,G07,caught,yes,2,both
+3334fb0d58,G07,caught,yes,2,both
+46effe8c88,G08,caught,yes,2,both
+51b39172ef,G08,caught,yes,2,both
+ae620b0a43,G08,caught,yes,2,both
+cc17e9bfae,G08,caught,yes,1,tie-break (scorer 1)
+ba1cefb220,,real_extra,,1,tie-break (scorer 1)
+aca8496c3c,G08,caught,yes,2,both
+95fe7a6543,G08,caught,yes,2,both
+42c06796d6,G09,caught,yes,2,both
+e40db24c6b,,noise,,1,both
+f46a62de52,G09,caught,yes,2,both
+6c9008fa15,G10,caught,yes,2,both
+266a907144,,real_extra,,1,tie-break (scorer 2)
+1e67b12b8f,,noise,,1,both
+8d4e4bc0e0,,noise,,1,both
+1ac432e0ee,,noise,,1,both
+c8f90e37c4,G10,caught,yes,2,both
+8314029249,,noise,,1,both
+29af7475fe,G10,caught,yes,2,both
+f82604dff0,G11,caught,yes,2,both
+67a38e4cec,,noise,,1,both
+54deb6a48c,G11,caught,yes,2,duplicate swap (scorer 2)
+c64d600e55,G11,caught,yes,2,duplicate swap (scorer 2)
+6f265e6cf7,,noise,,1,duplicate swap (scorer 2)
+368c02a6c3,G12,caught,yes,2,both
+3c08f6a149,G12,caught,no,1,duplicate swap (scorer 2)
+71d69cd29d,,noise,,1,duplicate swap (scorer 2)
+3319a70196,,noise,,1,both
+de97c17743,G01,caught,yes,2,both
+e6fd7b3a11,,noise,,1,both
+68b50c56d0,G01,caught,yes,2,both
+fe1739547a,,real_extra,,2,both
+112f3a7880,G02,caught,yes,2,both
+491b79571c,,noise,,1,both
+1273bdd38c,G03,caught,yes,2,both
+6ca1f8eb20,G03,caught,yes,2,both
+33878a22c6,,noise,,1,both
+660ae924bd,,noise,,1,both
+d293b4a71b,G04,caught,yes,2,both
+54d6dc6ef8,,noise,,1,both
+c20330f679,,false_positive,,0,both
+8cad7cb509,,noise,,1,both
+874624432c,G04,caught,yes,2,both
+aa744dd8a7,G05,caught,yes,2,both
+aaea22ce3f,G05,caught,yes,2,both
+47fd4c24e9,,noise,,1,both
+3492699b36,G06,caught,yes,2,both
+1f2a4a6e1b,G06,caught,yes,2,both
+30eb029e88,G07,caught,yes,2,both
+8e31d6684a,G07,caught,yes,2,both
+265e0ce4a4,G07,caught,yes,2,both
+6f9f0a7e88,,noise,,1,round 1 twin (414455a4ba)
+c5786d491c,,noise,,1,both
+70102bf448,,noise,,1,round 1 twin (25711ae28c)
+4cc79f34ff,,noise,,1,both
+ec377c3605,,false_positive,,0,round 1 twin (917b1a12aa)
+68ece537bc,,false_positive,,0,round 1 twin (60663ea721)
+d032804808,,noise,,1,round 1 twin (792d715729)
+e7cece918e,,noise,,1,round 1 twin (54c011fe5e)
+2da0f34efc,,noise,,1,both
+1364cf4303,,noise,,1,both
+968ad6b183,,noise,,1,round 1 twin (aaa1a5efde)
+0d803eef53,,noise,,1,round 1 twin (98594d76d6)
+5b485bb8dd,,noise,,1,round 1 twin (933ed22c9d)
+72fc2253a3,,noise,,1,both
+d14a06f5e4,,noise,,1,round 1 twin (d82ce72538)
+c471b9f410,,noise,,1,both
+bcc77040db,,noise,,1,round 1 twin (b063d877e4)
+649accd48a,,noise,,1,round 1 twin (b4ba61ffe1)
+82b9081821,,noise,,2,tie-break
+170f2b7da2,G07,caught,yes,2,both
+51cdaaa2a6,,noise,,1,both
+096d027dee,G07,caught,yes,2,both
+f21a0a488e,G08,caught,yes,2,both
+69e8164d80,G08,caught,yes,2,both
+eca42c6483,G08,caught,yes,2,both
+2beeac772d,G08,caught,yes,1,round 1 twin (cc17e9bfae)
+e3e03719d7,G08,caught,yes,2,both
+81584378b4,G08,caught,yes,2,both
+79fd2ddf6d,G08,caught,yes,2,both
+110119223d,G09,caught,yes,2,both
+fac792a0cb,,noise,,1,both
+360d216be0,G09,caught,yes,2,both
+69e4c208a9,G10,caught,yes,2,both
+2b4be488a9,,real_extra,,1,round 1 twin (266a907144)
+f55db51c40,,noise,,1,both
+a3a1555d19,,noise,,1,both
+d5205250f2,,noise,,1,round 1 twin (1ac432e0ee)
+5bbbf804e8,,noise,,2,tie-break
+3e0f8f185e,,noise,,1,both
+ed38043bd9,G10,caught,yes,2,both
+977fbc18c9,G11,caught,yes,2,both
+b5e5c491b2,,noise,,1,both
+13d3f06982,,noise,,1,both
+849b0674d6,G11,caught,yes,2,round 1 twin (54deb6a48c)
+fc4b444002,G11,caught,yes,2,both
+a34ac0d61c,G11,caught,yes,1,tie-break
+d6b0a7e460,,real_extra,,2,both
+3e2104299d,G12,caught,yes,2,both
+ddc2e3c395,G12,caught,yes,2,tie-break
+fdb8b2738b,G12,caught,no,1,tie-break
+537a8ac10c,,noise,,1,both
+279ab154ed,,noise,,1,tie-break

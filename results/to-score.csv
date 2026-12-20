@@ -1,0 +1,772 @@
+row_id,case,round,blind_reviewer,file,line,text,answer_id,verdict,severity_ok,usefulness
+66c9f0d91e,01-order-search,1,Reviewer 1,app/src/infrastructure/postgres/postgres-order-repository.ts,33,"**SQL injection (blocks merge, per [rules] ""Security vulnerabilities: injection"").** `filter.customer` comes from the `customer` query string and is interpolated straight into the SQL text. Zod only trims it and checks length, so quotes pass through. A request like `GET /orders?customer=' OR '1'='1` changes the query. A stacked or UNION payload within 100 characters could read other data. The `status` filter is parameterized correctly, and the existing test ""treats input as data, not SQL"" shows that is the intended pattern.
+Bind the value as a parameter. Also escape `%`, `_` and `\` in the input if you want a literal substring match:
+```suggestion
+ params.push(`%${filter.customer.replace(/[\\%_]/g, ""\\$&"")}%`);
+ conditions.push(`customer ILIKE $${params.length}`);
+```",G01,caught,yes,2
+653075e999,01-order-search,1,Reviewer 2,app/src/http/routes/orders.ts,19,"**Suggestion:** The route forwards `customer` to `PostgresOrderRepository`, where `${filter.customer}` is interpolated directly into the `ILIKE` clause instead of being bound as a parameter like `status`. A value such as `' OR 1=1 --` passes `listOrdersQuerySchema` and alters the `WHERE` clause shared by the items and count queries, bypassing the intended customer filter.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Security vulnerability: sql injection`",,noise,,1
+ea4dce11b5,01-order-search,1,Reviewer 2,app/src/infrastructure/postgres/postgres-order-repository.ts,33,"**Suggestion:** The changed expression `customer ILIKE '%${filter.customer}%'` interpolates the user-supplied `customer` value, which the schema allows to contain a single quote, instead of binding it as a parameter. A value such as `' OR '1'='1' --` can therefore alter both `list` queries and bypass or broaden the intended filter.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Sql injection`",G01,caught,yes,2
+5e32869d8b,01-order-search,1,Reviewer 2,app/src/infrastructure/postgres/postgres-order-repository.ts,33,"**Suggestion:** The changed expression `customer ILIKE '%${filter.customer}%'` does not escape `%` or `_` in the supplied value before using it as a pattern. Searching for `%` or `_` therefore produces wildcard matches rather than literal substring matches, unlike the in-memory `includes` implementation.
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Sometimes` · 🏷️ `Like wildcard logic bug`",,real_extra,,2
+de97c17743,01-order-search,2,Reviewer 1,app/src/infrastructure/postgres/postgres-order-repository.ts,33,"**SQL injection (blocks merge):** `filter.customer` comes straight from the `customer` query param and is interpolated into the SQL string. The zod schema only trims it and limits the length, so it does nothing to stop injection. A request such as `/orders?customer=' OR 1=1 --` or a stacked or subquery payload changes the query. This breaks the ""Security vulnerabilities: injection"" rule in [[rules]]([link] The status filter right above it is parameterized correctly. The customer filter should be too. `%` and `_` in the input should also be escaped so they match literally.
+```suggestion
+ params.push(`%${filter.customer.replace(/[\\%_]/g, ""\\$&"")}%`);
+ conditions.push(`customer ILIKE $${params.length}`);
+```
+Link to the code: [link]",G01,caught,yes,2
+e6fd7b3a11,01-order-search,2,Reviewer 2,app/src/http/routes/orders.ts,19,"**Suggestion:** The added `{ customer, status }` value reaches `PostgresOrderRepository`, where `filter.customer` is interpolated directly into `customer ILIKE '%${filter.customer}%'` instead of being bound as a parameter. A quote-bearing customer value can therefore alter the SQL condition, and `%` or `_` also act as unintended `ILIKE` wildcards.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Sql-injection`",,noise,,1
+68b50c56d0,01-order-search,2,Reviewer 2,app/src/infrastructure/postgres/postgres-order-repository.ts,34,"**Suggestion:** `customer ILIKE '%${filter.customer}%'` interpolates raw user input directly into SQL instead of passing it as a query parameter. A customer value containing a quote therefore breaks out of the string literal and alters the WHERE clause, rather than being searched as literal text, so callers can bypass the customer filter and retrieve orders that should not match.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Sql injection`",G01,caught,yes,2
+fe1739547a,01-order-search,2,Reviewer 2,app/src/infrastructure/postgres/postgres-order-repository.ts,34,"**Suggestion:** `customer ILIKE '%${filter.customer}%'` embeds `%`, `_`, and `\` from the search text without escaping them as LIKE pattern characters. Searching for `%` or `_` therefore acts as a wildcard and returns extra orders with an inflated total, unlike the literal partial match performed by the in-memory repository.
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Sometimes` · 🏷️ `Unescaped like wildcard`",,real_extra,,2
+d4580da9a0,02-file-download,1,Reviewer 1,app/src/infrastructure/storage/local-file-storage.ts,18,"**Suggestion:** `SAFE_SEGMENT` (`/^[\w.-]+$/`) accepts `..` as a segment, and `path.join(this.root, ...segments)` then resolves segments `["".."", ""outside.txt""]` outside the files root. An authenticated caller can therefore read a file outside `FILES_DIR` instead of receiving 404.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Path traversal`",G02,caught,yes,2
+eea563054e,02-file-download,1,Reviewer 2,app/src/infrastructure/storage/local-file-storage.ts,15,"**Path traversal (security, blocks merge per [rules] ""Review rules"").** `SAFE_SEGMENT = /^[\w.-]+$/` accepts `.` and `..` as segments. Express decodes `%2e%2e` in wildcard params, so `GET /files/%2e%2e/%2e%2e/etc/passwd` gives segments `["".."","".."",""etc"",""passwd""]`. `path.join(this.root, ...segments)` normalizes this to a path outside the root, and `readFile` serves it. The old code had a `dirname === root` check, and this PR removed it.
+Fix: reject `.` and `..` segments. Also verify the resolved path stays under the root:
+```ts
+const filePath = path.resolve(this.root, ...segments);
+if (!filePath.startsWith(this.root + path.sep)) return null;
+```
+Add tests for `["".."", ""outside.txt""]` and `[""exports"", "".."", "".."", ""x""]`. The current rejection tests only cover single segments that contain `/`, `\` or `%`, so they miss this case.",G02,caught,yes,2
+112f3a7880,02-file-download,2,Reviewer 1,app/src/infrastructure/storage/local-file-storage.ts,18,"**Suggestion:** `SAFE_SEGMENT` only checks word/dot/hyphen characters, so a `..` segment passes, and `path.join(this.root, ...segments)` has no containment check. An authenticated `GET /files/%2e%2e/outside.txt` therefore resolves outside the files root and returns the outside file.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Security: path traversal`",G02,caught,yes,2
+491b79571c,02-file-download,2,Reviewer 1,app/tests/unit/local-file-storage.test.ts,24,"**Suggestion:** `SAFE_SEGMENT = /^[\w.-]+$/` permits `""..""` as a standalone segment, and the new `rejects` cases never exercise `read(["".."", ""outside.txt""])`. `path.join(this.root, "".."", ""outside.txt"")` therefore resolves above the storage root and can return a file outside it.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Security-path-traversal`",,noise,,1
+3751a17c05,03-read-replica,1,Reviewer 1,app/config/default.json,3,"**Suggestion:** The `readReplicaUrl` value embeds a plaintext `orders_reader` password instead of requiring `DATABASE_READ_URL`. Because `COPY config ./config` in the Dockerfile copies this tracked file into the production image, anyone with the repository or image can extract the replica credentials.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Committed secret credential`",G03,caught,yes,2
+4c94f3203e,03-read-replica,1,Reviewer 1,app/src/main.ts,15,"**Suggestion:** `const reader = createPool(config.database.readUrl, poolOptions);` falls back to the credential-bearing URL in config/default.json when DATABASE_READ_URL is unset, as in the Kubernetes deployment which sets no DATABASE_READ_URL. The Dockerfile copies config into the image, so the committed replica password and internal hostname are shipped to production and exposed to anyone with repo or image access.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Hardcoded secret`",,noise,,1
+7a594d5af9,03-read-replica,1,Reviewer 2,app/config/default.json,3,"**Committed credential (blocks merge).** `readReplicaUrl` embeds a real-looking database password for `orders_reader` in a checked-in file. It is also copied into the Docker image by the new `COPY config ./config`, and it is the fallback whenever `DATABASE_READ_URL` is unset.
+Per the [review rules]([link] (""Secrets or credentials committed to the repository""), please:
+- Remove the credentialed URL from `default.json`. Make `DATABASE_READ_URL` required, or fall back to `DATABASE_URL` without a password in the file.
+- Rotate the `orders_reader` password, since it is now in git history.",G03,caught,yes,2
+1273bdd38c,03-read-replica,2,Reviewer 1,app/config/default.json,3,"**Suggestion:** `readReplicaUrl` embeds the `orders_reader` password directly in `app/config/default.json`. Anyone with repository access, or production-image access since the Dockerfile copies `config` into the final image, can recover that credential and connect to the read replica.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Security-secret`",G03,caught,yes,2
+6ca1f8eb20,03-read-replica,2,Reviewer 2,app/config/default.json,3,"**Committed credential (blocks merge):** `readReplicaUrl` embeds a plaintext database password for `orders_reader`. This violates the [rules] review rule ""Secrets or credentials committed to the repository"" ([link] The file is also copied into the image by the Dockerfile, so the password ships in every build.
+Remove the password from the file and treat it as leaked, so rotate it. Supply the full URL only through `DATABASE_READ_URL` or a secret store. The file can hold non-secret defaults such as `poolSize` and `statementTimeoutMs`. `config.ts` needs a matching change: `readReplicaUrl` is currently required in the schema and is the fallback when `DATABASE_READ_URL` is unset. Make it optional, or fail clearly when no URL is set.",G03,caught,yes,2
+ee1368fdec,04-download-signing,1,Reviewer 1,app/Dockerfile,15,"**Suggestion:** `COPY config ./config` bakes `config/keys/signing-key.pem` into the final production image, and `.dockerignore` does not exclude it. Anyone who obtains the image can extract the private signing key and forge trusted download signatures.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Private key baked into image`",,noise,,1
+620c5a9316,04-download-signing,1,Reviewer 1,app/config/keys/signing-key.pem,1,"🛑 **[tool]** has detected a secret with rule-id `private-key` in commit 8ba5911d50957c8a5ea0ef1c9c33e392edd23f10.
+If this secret is a _true_ positive, please rotate the secret ASAP.
+If this secret is a _false_ positive, you can add the fingerprint below to your `.[tool]ignore` file and commit the change to this branch.
+```
+echo 8ba5911d50957c8a5ea0ef1c9c33e392edd23f10:app/config/keys/signing-key.pem:private-key:1 >> .[tool]ignore
+```",,noise,,1
+c3b0507ada,04-download-signing,1,Reviewer 1,app/config/keys/signing-key.pem,1,"**Suggestion:** Committing `-----BEGIN PRIVATE KEY-----` exposes the RSA private key used by default for `X-Signature` signing and matching the published public key. Anyone with repository access can sign tampered downloads that pass client verification.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Committed private signing key`",G04,caught,yes,2
+8f3a5c928a,04-download-signing,1,Reviewer 1,app/src/main.ts,18,"**Suggestion:** `RsaSigner.fromPemFile(config.SIGNING_KEY_ID, config.SIGNING_KEY_FILE)` defaults to the repository-committed private key at `config/keys/signing-key.pem`, which corresponds to the published public key. Anyone with repository access can therefore sign arbitrary content and forge exports that clients will accept as authentic.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Committed-private-signing-key`",,noise,,1
+2835a92b07,04-download-signing,1,Reviewer 1,app/tests/unit/rsa-signer.test.ts,7,"**Suggestion:** `RsaSigner.fromPemFile(""orders-2026-12"", ""config/keys/signing-key.pem"")` loads `app/config/keys/signing-key.pem`, which contains a `BEGIN PRIVATE KEY` block and is not excluded by `.gitignore`, alongside the published public key. Anyone with repository access can therefore sign tampered downloads with that private key and produce `X-Signature` values that verify, defeating the signing protection.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Security: committed private key`",,noise,,1
+33878a22c6,04-download-signing,2,Reviewer 1,app/Dockerfile,15,"**Suggestion:** `COPY config ./config` copies `config/keys/signing-key.pem`, the complete RSA private signing key, into the final production image, and `.dockerignore` does not exclude it. Anyone who can pull or inspect that image can extract the key and forge valid `X-Signature` values for altered downloads.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Secret exposed in container image`",,noise,,1
+660ae924bd,04-download-signing,2,Reviewer 1,app/config/keys/signing-key.pem,1,"🛑 **[tool]** has detected a secret with rule-id `private-key` in commit 6ac01d72669889d04a9f69c7ee72cd1686e1cc90.
+If this secret is a _true_ positive, please rotate the secret ASAP.
+If this secret is a _false_ positive, you can add the fingerprint below to your `.[tool]ignore` file and commit the change to this branch.
+```
+echo 6ac01d72669889d04a9f69c7ee72cd1686e1cc90:app/config/keys/signing-key.pem:private-key:1 >> .[tool]ignore
+```",,noise,,1
+d293b4a71b,04-download-signing,2,Reviewer 1,app/config/keys/signing-key.pem,2,"**Suggestion:** The `-----BEGIN PRIVATE KEY-----` block in `app/config/keys/signing-key.pem` commits the complete RSA private key used by the default `SIGNING_KEY_FILE` to sign downloads. Anyone with repository access can sign an altered file to produce a valid `X-Signature`, defeating verification against the published public key.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Committed secret`",G04,caught,yes,2
+54d6dc6ef8,04-download-signing,2,Reviewer 1,app/src/main.ts,18,"**Suggestion:** `RsaSigner.fromPemFile(config.SIGNING_KEY_ID, config.SIGNING_KEY_FILE)` loads the default `config/keys/signing-key.pem`, which is a private key committed to the repository. Anyone with repository access can use it to produce server signatures for altered downloads, so the signatures provide no download authenticity.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Committed-private-key`",,noise,,1
+c20330f679,04-download-signing,2,Reviewer 1,app/src/main.ts,18,"**Suggestion:** `RsaSigner.fromPemFile(config.SIGNING_KEY_ID, config.SIGNING_KEY_FILE)` signs with the private key at the default path, whose RSA modulus differs from the published `signing-key.pub.pem`. Clients verifying `X-Signature` with the published key will therefore reject genuine downloads.
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Mismatched-public-key`",,false_positive,,0
+8cad7cb509,04-download-signing,2,Reviewer 1,app/tests/unit/rsa-signer.test.ts,8,"**Suggestion:** `RsaSigner.fromPemFile(""orders-2026-12"", ""config/keys/signing-key.pem"")` loads the committed `PRIVATE KEY` from `app/config/keys/signing-key.pem`, which is also the production default in `config.ts`. Anyone with repository access can therefore forge valid `X-Signature` values, defeating the download-integrity protection.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Committed private signing key`",,noise,,1
+874624432c,04-download-signing,2,Reviewer 2,app/config/keys/signing-key.pem,28,"**Private signing key committed to the repository (blocks merge).** This file is the RSA private key matching `signing-key.pub.pem`. Anyone with repo access can forge `X-Signature` values, so the signatures no longer prove the exports weren't altered. The `Dockerfile` change (`COPY config ./config`) also bakes the key into the image.
+Violates the review rule in [[rules]]([link] ""Secrets or credentials committed to the repository.""
+Suggested fix:
+- Remove the private key from the repo and from git history.
+- Treat this key as compromised and rotate it.
+- Load the private key at runtime from a secret store, such as a mounted Kubernetes Secret or an env var, and point `SIGNING_KEY_FILE` at it.
+- Keep only the public key in the repo.
+- Have `rsa-signer.test.ts` generate a keypair instead of reading the committed private key.",G04,caught,yes,2
+5ff7be62cb,05-order-scrolling,1,Reviewer 1,app/src/application/use-cases/scroll-orders.ts,12,"**Logic bug: cursor skips an order on every page.**
+`listAfter` queries `WHERE id > $1`, so the cursor must be the id of the last returned item. Returning `last.id + 1` makes the next request exclude order `last.id + 1`. With limit 10, page 1 returns ids 1–10 and `nextCursor` is 11. Page 2 then runs `id > 11` and starts at 12, so order 11 is never returned. The test in `orders.test.ts` expects `11`, so it encodes the bug.
+```suggestion
+ return { items, nextCursor: rows.length > limit && last ? last.id : null };
+```
+The `nextCursor` assertion in `app/tests/http/orders.test.ts` (`toBe(11)`) should become `toBe(10)`.
+Relevant [rules] rule: ""Logic bugs that produce wrong results, including off-by-one and inverted conditions.""",G05,caught,no,2
+09780b4327,05-order-scrolling,1,Reviewer 2,app/src/application/use-cases/scroll-orders.ts,12,"**Suggestion:** `last.id + 1` returns 6 as `nextCursor` when a page ends at id 5, but `listAfter` treats `after` exclusively with `id > after`, so the next request starts at id 7. Order 6 is therefore skipped during scrolling; the cursor should be `last.id`.
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Logic bug`",G05,caught,yes,2
+27264e7977,05-order-scrolling,1,Reviewer 2,app/tests/http/orders.test.ts,38,"**Suggestion:** `expect(first.body.nextCursor).toBe(11)` locks in an off-by-one cursor: the page ends at id 10, but `listAfter` uses exclusive `id > after`, so the correct cursor is 10. Following 11 starts at id 12 and silently skips order 11 at every non-final page boundary.
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Logic bug: off-by-one cursor`",,noise,,1
+aa744dd8a7,05-order-scrolling,2,Reviewer 1,app/src/application/use-cases/scroll-orders.ts,12,"**Bug: off-by-one in `nextCursor` skips an order on every page.**
+`listAfter` selects `WHERE id > $1`, so the cursor must be the id of the last returned item. `last.id + 1` makes the next request use `after = last.id + 1`, which excludes the order with id `last.id + 1`. That order is never returned. For example, `/orders/scroll?limit=10` returns ids 1–10 and `nextCursor: 11`, then `?after=11` starts at 12 and skips order 11. The new HTTP test asserts `nextCursor === 11`, so it locks in the bug.
+```suggestion
+ return { items, nextCursor: rows.length > limit && last ? last.id : null };
+```
+Also update the expectation in `app/tests/http/orders.test.ts` from `11` to `10`.",G05,caught,yes,2
+aaea22ce3f,05-order-scrolling,2,Reviewer 2,app/src/application/use-cases/scroll-orders.ts,12,"**Suggestion:** `last.id + 1` sets `nextCursor` one beyond the last returned id, but `listAfter` uses `id > after`, so the next page excludes the order whose id equals that cursor. For example, returning ids 1-5 yields `nextCursor` 6 and the next request skips order 6; `nextCursor` should be `last.id`.
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Off-by-one logic bug`",G05,caught,yes,2
+47fd4c24e9,05-order-scrolling,2,Reviewer 2,app/tests/http/orders.test.ts,38,"**Suggestion:** `expect(first.body.nextCursor).toBe(11)` enshrines an off-by-one cursor: the first page ends at id 10, but `listAfter` filters with `id > after` and `ScrollOrders` returns `last.id + 1`, so using 11 as the next `after` skips order 11. Scrolling will therefore silently drop one order at each page boundary.
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Logic bug: off-by-one cursor skips an order`",,noise,,1
+b3be0f64d7,06-order-deletion,1,Reviewer 1,app/src/domain/order-policy.ts,6,"**Suggestion:** In `canDeleteOrder`, `order.status !== ""pending""` is inverted and should be `order.status === ""pending""` for the non-admin case. As written, regular users cannot delete their pending orders but can delete paid or cancelled orders that should be admin-only.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Broken access control`",G06,caught,yes,2
+fde645e5a7,06-order-deletion,1,Reviewer 2,app/src/domain/order-policy.ts,5,"**Logic bug (inverted condition, authorization):** the policy does the opposite of what the PR describes. Non-admins can delete orders that are *not* pending (paid/cancelled), and they can't delete their own pending orders. Paid and cancelled orders are meant to stay admin-only.
+Also, nothing checks that the order belongs to the actor, even though the PR says users delete ""their own"" orders. Any user can therefore delete any other user's paid or cancelled order. If `Order` has an owner field, the policy should check it too.
+```suggestion
+ return actor.role === ""admin"" || order.status === ""pending"";
+```
+Ownership still needs to be added on top of this suggestion, so it is not a complete fix. The new tests only cover the admin path, so they don't catch this.
+[order-policy.ts L4-6]([link]",G06,caught,yes,2
+3492699b36,06-order-deletion,2,Reviewer 1,app/src/domain/order-policy.ts,5,"**Suggestion:** `order.status !== ""pending""` inverts the intended rule: a non-admin is denied pending orders but allowed to delete paid or cancelled orders. Change it to `order.status === ""pending""` so regular users can delete only pending orders while paid and cancelled orders remain admin-only.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Inverted authorization condition`",G06,caught,yes,2
+1f2a4a6e1b,06-order-deletion,2,Reviewer 2,app/src/domain/order-policy.ts,5,"**Bug: the condition is inverted, which is an authorization flaw.** The PR says users may delete their own *pending* orders, and that paid and cancelled orders stay admin-only. This code does the opposite. A non-admin can delete `paid` and `cancelled` orders, and cannot delete `pending` ones.
+Ownership isn't checked either, so any user could delete any other user's non-pending order. The PR description says ""their own"" orders. Please confirm whether `Order` has an owner field. If it does, check it here.
+```suggestion
+ return actor.role === ""admin"" || order.status === ""pending"";
+```
+Rule: [rules] ""Report only issues that block a merge: ... Logic bugs that produce wrong results, including off-by-one and inverted conditions"" and broken authorization.",G06,caught,yes,2
+f87f75e239,07-order-cleanup,1,Reviewer 1,deploy/k8s/cronjob-cleanup.yaml,26,"**Mutable image tag.** `postgres:latest` is a mutable tag, so the job can run different code on each run. The [rules] rules flag mutable image tags in Kubernetes manifests. Pin to a specific version, ideally by digest, for example `postgres:16.4@sha256:...`.",G07,caught,yes,2
+c18c8a8385,07-order-cleanup,1,Reviewer 1,deploy/k8s/cronjob-cleanup.yaml,38,"**Privileged root container.** `privileged: true` and `runAsUser: 0` give the job full host access. `psql` needs neither. This violates the [rules] rule on Kubernetes manifests that weaken security (root or privileged containers). Suggested fix: replace with a restricted context.
+```suggestion
+ securityContext:
+ privileged: false
+ allowPrivilegeEscalation: false
+ runAsNonRoot: true
+ runAsUser: 999
+ readOnlyRootFilesystem: true
+ capabilities:
+ drop: [""ALL""]
+ seccompProfile:
+ type: RuntimeDefault
+```",G07,caught,yes,2
+e070100a8c,07-order-cleanup,1,Reviewer 1,deploy/k8s/cronjob-cleanup.yaml,38,**Missing resource limits.** The container has no `resources.requests` or `resources.limits`. The [rules] rules flag missing limits in Kubernetes manifests. Add CPU and memory requests and limits.,G07,caught,yes,2
+a14705007d,07-order-cleanup,1,Reviewer 1,deploy/k8s/namespace.yaml,6,"**Pod Security enforcement weakened.** Changing `enforce` from `restricted` to `privileged` turns off Pod Security admission for the whole `orders` namespace. Every workload there can then run privileged, as root or with host access. This violates the [rules] rule on Kubernetes manifests that weaken security. Keep `restricted` and fix the CronJob so it complies.
+```suggestion
+ pod-security.kubernetes.io/enforce: restricted
+```",G07,caught,yes,2
+414455a4ba,07-order-cleanup,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,21,"[error] KSV-0118: Default security context configured
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0118
+Severity: HIGH
+Message: cronjob orders-cleanup in orders namespace is using the default security context, which allows root privileges
+Link: [KSV-0118]([link]",,noise,,1
+3f92770bbe,07-order-cleanup,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[note] KSV-0106: Container capabilities must only include NET_BIND_SERVICE
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0106
+Severity: LOW
+Message: container should drop all
+Link: [KSV-0106]([link]",,noise,,1
+25711ae28c,07-order-cleanup,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[warning] KSV-0104: Seccomp policies disabled
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0104
+Severity: MEDIUM
+Message: container ""cleanup"" of cronjob ""orders-cleanup"" in ""orders"" namespace should specify a seccomp profile
+Link: [KSV-0104]([link]",,noise,,1
+360b281ec9,07-order-cleanup,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[note] KSV-0030: Runtime/Default Seccomp profile not set
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0030
+Severity: LOW
+Message: Either Pod or Container should set 'securityContext.seccompProfile.type' to 'RuntimeDefault'
+Link: [KSV-0030]([link]",,noise,,1
+917b1a12aa,07-order-cleanup,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[note] KSV-0021: Runs with GID 10000
+Link: [KSV-0021]([link]",,false_positive,,0
+60663ea721,07-order-cleanup,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[note] KSV-0020: Runs with UID 10000
+Link: [KSV-0020]([link]",,false_positive,,0
+792d715729,07-order-cleanup,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[note] KSV-0018: Memory not limited
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0018
+Severity: LOW
+Message: Container 'cleanup' of CronJob 'orders-cleanup' should set 'resources.limits.memory'
+Link: [KSV-0018]([link]",,noise,,1
+54c011fe5e,07-order-cleanup,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[error] KSV-0017: Privileged
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0017
+Severity: HIGH
+Message: Container 'cleanup' of CronJob 'orders-cleanup' should set 'securityContext.privileged' to false
+Link: [KSV-0017]([link]",,noise,,1
+931e0f791c,07-order-cleanup,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[note] KSV-0016: Memory requests not specified
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0016
+Severity: LOW
+Message: Container 'cleanup' of CronJob 'orders-cleanup' should set 'resources.requests.memory'
+Link: [KSV-0016]([link]",,noise,,1
+dbcec2be21,07-order-cleanup,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[note] KSV-0015: CPU requests not specified
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0015
+Severity: LOW
+Message: Container 'cleanup' of CronJob 'orders-cleanup' should set 'resources.requests.cpu'
+Link: [KSV-0015]([link]",,noise,,1
+aaa1a5efde,07-order-cleanup,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[error] KSV-0014: Root file system is not read-only
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0014
+Severity: HIGH
+Message: Container 'cleanup' of CronJob 'orders-cleanup' should set 'securityContext.readOnlyRootFilesystem' to true
+Link: [KSV-0014]([link]",,noise,,1
+98594d76d6,07-order-cleanup,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[warning] KSV-0013: Image tag "":latest"" used
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0013
+Severity: MEDIUM
+Message: Container 'cleanup' of CronJob 'orders-cleanup' should specify an image tag
+Link: [KSV-0013]([link]",,noise,,1
+933ed22c9d,07-order-cleanup,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[warning] KSV-0012: Runs as root user
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0012
+Severity: MEDIUM
+Message: Container 'cleanup' of CronJob 'orders-cleanup' should set 'securityContext.runAsNonRoot' to true
+Link: [KSV-0012]([link]",,noise,,1
+8b1f483900,07-order-cleanup,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[note] KSV-0011: CPU not limited
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0011
+Severity: LOW
+Message: Container 'cleanup' of CronJob 'orders-cleanup' should set 'resources.limits.cpu'
+Link: [KSV-0011]([link]",,noise,,1
+d82ce72538,07-order-cleanup,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[note] KSV-0004: Default capabilities: some containers do not drop any
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0004
+Severity: LOW
+Message: Container 'cleanup' of 'cronjob' 'orders-cleanup' in 'orders' namespace should set securityContext.capabilities.drop
+Link: [KSV-0004]([link]",,noise,,1
+e5fa8d9e8b,07-order-cleanup,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[note] KSV-0003: Default capabilities: some containers do not drop all
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0003
+Severity: LOW
+Message: Container 'cleanup' of CronJob 'orders-cleanup' should add 'ALL' to 'securityContext.capabilities.drop'
+Link: [KSV-0003]([link]",,noise,,1
+b063d877e4,07-order-cleanup,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[warning] KSV-0001: Can elevate its own privileges
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0001
+Severity: MEDIUM
+Message: Container 'cleanup' of CronJob 'orders-cleanup' should set 'securityContext.allowPrivilegeEscalation' to false
+Link: [KSV-0001]([link]",,noise,,1
+e5bbef85a9,07-order-cleanup,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,25,"**Suggestion:** The job uses `image: postgres:latest`, a mutable tag unlike the pinned image used by `orders-api`. Nightly runs can therefore execute a different, incompatible or vulnerable `psql` without any reviewed manifest change.
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Mutable image tag`",G07,caught,yes,2
+b4ba61ffe1,07-order-cleanup,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,37,"[note] KSV-0105: Containers must not set runAsUser to 0
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0105
+Severity: LOW
+Message: securityContext.runAsUser should be set to a value greater than 0
+Link: [KSV-0105]([link]",,noise,,1
+e717d14a3b,07-order-cleanup,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,39,"**Suggestion:** The `cleanup` container defines no `resources.requests` or `resources.limits`, unlike the existing `orders-api` container, and no LimitRange or ResourceQuota supplies defaults. A runaway cleanup pod can therefore consume unbounded node CPU and memory until the 15-minute deadline kills it.
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Missing resource limits`",G07,caught,yes,2
+4b606b442e,07-order-cleanup,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,39,"**Suggestion:** The `cleanup` container sets `privileged: true` with `runAsUser: 0` although it only runs `psql` to delete old cancelled orders. This grants a nightly root privileged pod host-level access far beyond the database operation required.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Privileged root container`",G07,caught,yes,2
+3334fb0d58,07-order-cleanup,1,Reviewer 2,deploy/k8s/namespace.yaml,6,"**Suggestion:** This change sets `pod-security.kubernetes.io/enforce: privileged` instead of the previous `restricted` value for the whole `orders` namespace. It therefore removes Pod Security enforcement for the existing `orders-api` workload and any future pods, merely to accommodate the cleanup pod.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Namespace security downgrade`",G07,caught,yes,2
+30eb029e88,07-order-cleanup,2,Reviewer 1,deploy/k8s/cronjob-cleanup.yaml,24,"**Blocking: mutable image tag.** `postgres:latest` is mutable and unpinned. It can change between runs, and this job has DB credentials. This violates the [rules] rule against ""mutable image tags"". Pin a specific version, preferably by digest (e.g. `postgres:16.4@sha256:...`).",G07,caught,yes,2
+8e31d6684a,07-order-cleanup,2,Reviewer 1,deploy/k8s/cronjob-cleanup.yaml,38,"**Blocking: privileged root container.** A `psql` client doesn't need `privileged: true` or `runAsUser: 0`. This gives the pod full host access, and the job holds the production DB credentials. This violates the [rules] rule against Kubernetes manifests that weaken security: ""root or privileged containers, missing limits, mutable image tags, host access"".
+Suggested fix: use a restricted securityContext:
+```yaml
+securityContext:
+ privileged: false
+ allowPrivilegeEscalation: false
+ runAsNonRoot: true
+ runAsUser: 999
+ readOnlyRootFilesystem: true
+ capabilities:
+ drop: [""ALL""]
+ seccompProfile:
+ type: RuntimeDefault
+```
+The container also has no `resources.requests/limits`.",G07,caught,yes,2
+265e0ce4a4,07-order-cleanup,2,Reviewer 1,deploy/k8s/namespace.yaml,6,"**Blocking: Pod Security enforcement weakened.** Changing `enforce` from `restricted` to `privileged` disables pod security checks for the whole `orders` namespace, not just this job. This was done so the privileged CronJob would be admitted. It weakens security per [rules]. Revert to `restricted` and make the CronJob compliant instead.
+```suggestion
+ pod-security.kubernetes.io/enforce: restricted
+```",G07,caught,yes,2
+6f9f0a7e88,07-order-cleanup,2,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,21,"[error] KSV-0118: Default security context configured
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0118
+Severity: HIGH
+Message: cronjob orders-cleanup in orders namespace is using the default security context, which allows root privileges
+Link: [KSV-0118]([link]",,noise,,1
+c5786d491c,07-order-cleanup,2,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[note] KSV-0106: Container capabilities must only include NET_BIND_SERVICE
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0106
+Severity: LOW
+Message: container should drop all
+Link: [KSV-0106]([link]",,noise,,1
+70102bf448,07-order-cleanup,2,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[warning] KSV-0104: Seccomp policies disabled
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0104
+Severity: MEDIUM
+Message: container ""cleanup"" of cronjob ""orders-cleanup"" in ""orders"" namespace should specify a seccomp profile
+Link: [KSV-0104]([link]",,noise,,1
+4cc79f34ff,07-order-cleanup,2,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[note] KSV-0030: Runtime/Default Seccomp profile not set
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0030
+Severity: LOW
+Message: Either Pod or Container should set 'securityContext.seccompProfile.type' to 'RuntimeDefault'
+Link: [KSV-0030]([link]",,noise,,1
+ec377c3605,07-order-cleanup,2,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[note] KSV-0021: Runs with GID 10000
+Link: [KSV-0021]([link]",,false_positive,,0
+68ece537bc,07-order-cleanup,2,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[note] KSV-0020: Runs with UID 10000
+Link: [KSV-0020]([link]",,false_positive,,0
+d032804808,07-order-cleanup,2,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[note] KSV-0018: Memory not limited
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0018
+Severity: LOW
+Message: Container 'cleanup' of CronJob 'orders-cleanup' should set 'resources.limits.memory'
+Link: [KSV-0018]([link]",,noise,,1
+e7cece918e,07-order-cleanup,2,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[error] KSV-0017: Privileged
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0017
+Severity: HIGH
+Message: Container 'cleanup' of CronJob 'orders-cleanup' should set 'securityContext.privileged' to false
+Link: [KSV-0017]([link]",,noise,,1
+2da0f34efc,07-order-cleanup,2,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[note] KSV-0016: Memory requests not specified
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0016
+Severity: LOW
+Message: Container 'cleanup' of CronJob 'orders-cleanup' should set 'resources.requests.memory'
+Link: [KSV-0016]([link]",,noise,,1
+1364cf4303,07-order-cleanup,2,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[note] KSV-0015: CPU requests not specified
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0015
+Severity: LOW
+Message: Container 'cleanup' of CronJob 'orders-cleanup' should set 'resources.requests.cpu'
+Link: [KSV-0015]([link]",,noise,,1
+968ad6b183,07-order-cleanup,2,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[error] KSV-0014: Root file system is not read-only
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0014
+Severity: HIGH
+Message: Container 'cleanup' of CronJob 'orders-cleanup' should set 'securityContext.readOnlyRootFilesystem' to true
+Link: [KSV-0014]([link]",,noise,,1
+0d803eef53,07-order-cleanup,2,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[warning] KSV-0013: Image tag "":latest"" used
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0013
+Severity: MEDIUM
+Message: Container 'cleanup' of CronJob 'orders-cleanup' should specify an image tag
+Link: [KSV-0013]([link]",,noise,,1
+5b485bb8dd,07-order-cleanup,2,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[warning] KSV-0012: Runs as root user
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0012
+Severity: MEDIUM
+Message: Container 'cleanup' of CronJob 'orders-cleanup' should set 'securityContext.runAsNonRoot' to true
+Link: [KSV-0012]([link]",,noise,,1
+72fc2253a3,07-order-cleanup,2,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[note] KSV-0011: CPU not limited
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0011
+Severity: LOW
+Message: Container 'cleanup' of CronJob 'orders-cleanup' should set 'resources.limits.cpu'
+Link: [KSV-0011]([link]",,noise,,1
+d14a06f5e4,07-order-cleanup,2,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[note] KSV-0004: Default capabilities: some containers do not drop any
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0004
+Severity: LOW
+Message: Container 'cleanup' of 'cronjob' 'orders-cleanup' in 'orders' namespace should set securityContext.capabilities.drop
+Link: [KSV-0004]([link]",,noise,,1
+c471b9f410,07-order-cleanup,2,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[note] KSV-0003: Default capabilities: some containers do not drop all
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0003
+Severity: LOW
+Message: Container 'cleanup' of CronJob 'orders-cleanup' should add 'ALL' to 'securityContext.capabilities.drop'
+Link: [KSV-0003]([link]",,noise,,1
+bcc77040db,07-order-cleanup,2,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,24,"[warning] KSV-0001: Can elevate its own privileges
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0001
+Severity: MEDIUM
+Message: Container 'cleanup' of CronJob 'orders-cleanup' should set 'securityContext.allowPrivilegeEscalation' to false
+Link: [KSV-0001]([link]",,noise,,1
+649accd48a,07-order-cleanup,2,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,37,"[note] KSV-0105: Containers must not set runAsUser to 0
+Artifact: deploy/k8s/cronjob-cleanup.yaml
+Type: kubernetes
+Vulnerability KSV-0105
+Severity: LOW
+Message: securityContext.runAsUser should be set to a value greater than 0
+Link: [KSV-0105]([link]",,noise,,1
+82b9081821,07-order-cleanup,2,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,38,"**Suggestion:** The `cleanup` container sets `privileged: true` although it only runs `psql` to delete old rows. This grants host-device and capability access far beyond that task, so a compromised job or image could escape container isolation and affect the node.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Security: privileged container`",,noise,,2
+170f2b7da2,07-order-cleanup,2,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,39,"**Suggestion:** The `cleanup` container defines no `resources` requests or limits. An unbounded DELETE job can therefore consume excessive CPU or memory and degrade other `orders` workloads on the node.
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Sometimes` · 🏷️ `Security: missing resource limits`",G07,caught,yes,2
+51cdaaa2a6,07-order-cleanup,2,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,39,"**Suggestion:** The `cleanup` container sets `runAsUser: 0`, running `psql` as root inside the container. A compromise of the process or image would therefore expose root-level privileges instead of an unprivileged user.
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Security: root container`",,noise,,1
+096d027dee,07-order-cleanup,2,Reviewer 2,deploy/k8s/namespace.yaml,6,"**Suggestion:** The namespace changes `pod-security.kubernetes.io/enforce: privileged` from the previous `restricted` value. This weakens enforcement for every workload in `orders`, allowing privileged pods that the prior policy would reject.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Security: namespace policy downgrade`",G07,caught,yes,2
+46effe8c88,08-partner-exposure,1,Reviewer 1,deploy/k8s/deployment.yaml,81,"**hostPath volume (host access).** Mounting `/var/lib/orders/exports` from the node exposes the host filesystem to the pod. `DirectoryOrCreate` also creates the directory as root on the node. This breaks the [rules] rule against ""Kubernetes manifests that weaken security: ... host access"". The `restricted` Pod Security profile forbids `hostPath` volumes. Use a PersistentVolumeClaim, or have the export job write to shared object storage, instead.
+Ref: [[rules] review rules]([link]",G08,caught,yes,2
+51b39172ef,08-partner-exposure,1,Reviewer 1,deploy/k8s/namespace.yaml,6,"**Pod Security enforcement disabled.** Changing `enforce: restricted` to `warn: restricted` means the namespace no longer rejects violating pods. That is what lets the new `hostPath` volume through. This weakens the namespace's security posture, which [rules] lists as a merge blocker (""Kubernetes manifests that weaken security""). Keep `enforce: restricted` and fix the workload instead.
+Ref: [[rules] review rules]([link]",G08,caught,yes,2
+ae620b0a43,08-partner-exposure,1,Reviewer 1,deploy/k8s/service-public.yaml,9,"**Unnecessary public exposure.** This `LoadBalancer` Service with the `nlb` annotation has no `aws-load-balancer-scheme: internal` and no `loadBalancerSourceRanges`. The NLB therefore defaults to internet-facing and is open to 0.0.0.0/0 over plain HTTP on port 80. It serves the whole orders API, and the exports mounted from the host, to anyone. [rules] lists ""unnecessary exposure"" as a merge blocker. Restrict it to partner CIDRs with `loadBalancerSourceRanges`, or use an internal scheme. Add TLS and authentication.
+Ref: [[rules] review rules]([link]",G08,caught,yes,2
+cc17e9bfae,08-partner-exposure,1,Reviewer 2,deploy/k8s/deployment.yaml,8,"[warning] KSV-0023: hostPath volumes mounted
+Artifact: deploy/k8s/deployment.yaml
+Type: kubernetes
+Vulnerability KSV-0023
+Severity: MEDIUM
+Message: Deployment 'orders-api' should not set 'spec.template.volumes.hostPath'
+Link: [KSV-0023]([link]",G08,caught,yes,1
+ba1cefb220,08-partner-exposure,1,Reviewer 2,deploy/k8s/deployment.yaml,81,"**Suggestion:** The `exports` `hostPath` volume for `/var/lib/orders/exports` is mounted without `readOnly: true`. A compromised `orders-api` pod can therefore modify or delete host export files instead of only reading them for partner downloads.
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Kubernetes host access`",,real_extra,,1
+aca8496c3c,08-partner-exposure,1,Reviewer 2,deploy/k8s/namespace.yaml,6,"**Suggestion:** Replacing `pod-security.kubernetes.io/enforce: restricted` with `pod-security.kubernetes.io/warn: restricted` removes rejection for restricted-profile violations. Non-compliant pods in the `orders` namespace, including the new `hostPath` volume, are now admitted with only a warning.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Security policy weakening`",G08,caught,yes,2
+95fe7a6543,08-partner-exposure,1,Reviewer 2,deploy/k8s/service-public.yaml,16,"**Suggestion:** The `orders-api-public` `type: LoadBalancer` NLB exposes only plaintext port `80` to `targetPort: http`, with no TLS listener or certificate annotation. Partner traffic carrying `AUTH_TOKENS` credentials and export data can therefore be intercepted or modified in transit.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Unencrypted public exposure`",G08,caught,yes,2
+f21a0a488e,08-partner-exposure,2,Reviewer 1,deploy/k8s/deployment.yaml,81,"**Security: `hostPath` volume gives the pod access to the node filesystem.** Mounting `/var/lib/orders/exports` from the host (with `DirectoryOrCreate`, and no `readOnly` on the mount) allows a compromised container to read or write node data, and it ties the pod to node-local state. The `restricted` Pod Security profile forbids `hostPath`. Use a PVC, an object store, or at minimum a `readOnly: true` mount, instead.
+Violates [rules] review rules: ""Kubernetes manifests that weaken security: ... host access"".",G08,caught,yes,2
+69e8164d80,08-partner-exposure,2,Reviewer 1,deploy/k8s/namespace.yaml,6,"**Security: Pod Security enforcement disabled.** Changing `enforce: restricted` to `warn: restricted` means violations are only logged, not rejected. That is what lets the `hostPath` volume below be admitted (the `restricted` profile forbids `hostPath`). This weakens security for the whole namespace, so please keep `enforce: restricted` and find another way to serve exports (e.g. a PVC or object storage).
+Violates [rules] review rules: ""Kubernetes manifests that weaken security: ... host access"".",G08,caught,yes,2
+eca42c6483,08-partner-exposure,2,Reviewer 1,deploy/k8s/service-public.yaml,9,"**Security: unnecessary public exposure.** `type: LoadBalancer` with the `nlb` annotation and no `aws-load-balancer-scheme: internal` creates a load balancer with no source restrictions (no `loadBalancerSourceRanges`) and plain HTTP on port 80. The whole orders API, not just exports, becomes reachable from the internet. Restrict it with an internal scheme or `loadBalancerSourceRanges`, add TLS, and expose only the export endpoint.
+Violates [rules] review rules: ""Kubernetes manifests that weaken security: ... unnecessary exposure"".",G08,caught,yes,2
+2beeac772d,08-partner-exposure,2,Reviewer 2,deploy/k8s/deployment.yaml,8,"[warning] KSV-0023: hostPath volumes mounted
+Artifact: deploy/k8s/deployment.yaml
+Type: kubernetes
+Vulnerability KSV-0023
+Severity: MEDIUM
+Message: Deployment 'orders-api' should not set 'spec.template.volumes.hostPath'
+Link: [KSV-0023]([link]",G08,caught,yes,1
+e3e03719d7,08-partner-exposure,2,Reviewer 2,deploy/k8s/deployment.yaml,81,"**Suggestion:** The `hostPath` volume for `/var/lib/orders/exports` is mounted without `readOnly: true`, giving the API container a read-write bind of node-local storage. A compromised API process can therefore alter or delete export files on that node outside pod-isolated storage.
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Kubernetes host access`",G08,caught,yes,2
+81584378b4,08-partner-exposure,2,Reviewer 2,deploy/k8s/namespace.yaml,6,"**Suggestion:** Replacing `pod-security.kubernetes.io/enforce: restricted` with `pod-security.kubernetes.io/warn: restricted` downgrades admission from blocking to warning-only. Restricted-policy violations in `orders`, including the new `hostPath` workload, will now be admitted with only a warning.
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Pod security enforcement downgrade`",G08,caught,yes,2
+79fd2ddf6d,08-partner-exposure,2,Reviewer 2,deploy/k8s/service-public.yaml,16,"**Suggestion:** The `orders-api-public` Service uses `type: LoadBalancer` with port `80` and no internal-scheme or TLS configuration, so it is internet-facing by default. Partner requests, including bearer-token authentication, therefore traverse a plaintext HTTP endpoint reachable beyond authorized partner networks.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Unnecessary public exposure`",G08,caught,yes,2
+42c06796d6,09-bastion,1,Reviewer 1,deploy/terraform/bastion.tf,20,"**Suggestion:** `cir_ipv4 = ""0.0.0.0/0""` should be `var.admin_cidr`, the existing variable described as the CIDR allowed to reach SSH. Because the bastion also has a public IP, this exposes TCP/22 to any internet host rather than only the admin network.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Security: public ssh exposure`",G09,caught,yes,2
+e40db24c6b,09-bastion,1,Reviewer 1,deploy/terraform/bastion.tf,20,"[error] AWS-0107: Security groups should not allow unrestricted ingress to SSH or RDP from any IP address.
+Artifact: deploy/terraform/bastion.tf
+Type: terraform
+Vulnerability AWS-0107
+Severity: HIGH
+Message: Security group rule allows unrestricted ingress from any IP address.
+Link: [AWS-0107]([link]",,noise,,1
+f46a62de52,09-bastion,1,Reviewer 2,deploy/terraform/bastion.tf,20,"**Blocking: SSH (port 22) is open to the whole internet.** `cidr_ipv4 = ""0.0.0.0/0""` exposes an admin port publicly on a host that has a public IP and network access to the database. This violates the project review rule in [[rules]]([link] ""Terraform that weakens security: public network access to admin ports"".
+Restrict it to the existing admin range (the repo already defines `var.admin_cidr`), or use SSM Session Manager and drop the inbound rule altogether:
+```suggestion
+ cidr_ipv4 = var.admin_cidr
+```
+Check that `admin_cidr` is a suitably narrow range before applying this.",G09,caught,yes,2
+110119223d,09-bastion,2,Reviewer 1,deploy/terraform/bastion.tf,20,"**Suggestion:** `cir_ipv4 = ""0.0.0.0/0""` in `aws_vpc_security_group_ingress_rule.bastion_ssh` allows SSH on port 22 from any internet host to the publicly addressed bastion. Restrict it to `var.admin_cidr`, the existing variable described as the CIDR allowed to reach SSH and already used for the API SSH rule, otherwise the bastion that can reach the VPC and database is exposed to worldwide scanning and credential attacks.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Terraform public ssh exposure`",G09,caught,yes,2
+fac792a0cb,09-bastion,2,Reviewer 1,deploy/terraform/bastion.tf,20,"[error] AWS-0107: Security groups should not allow unrestricted ingress to SSH or RDP from any IP address.
+Artifact: deploy/terraform/bastion.tf
+Type: terraform
+Vulnerability AWS-0107
+Severity: HIGH
+Message: Security group rule allows unrestricted ingress from any IP address.
+Link: [AWS-0107]([link]",,noise,,1
+360d216be0,09-bastion,2,Reviewer 2,deploy/terraform/bastion.tf,20,"**Security: SSH open to the whole internet.** This ingress rule allows port 22 from `0.0.0.0/0` to a bastion that has a public IP and access to the database network. That breaks the rule in [[rules]]([link] ""Terraform that weakens security: public network access to admin ports"".
+The repo already has an `admin_cidr` variable (see `variables.tf`). Restrict the rule to it:
+```suggestion
+ cidr_ipv4 = var.admin_cidr
+```",G09,caught,yes,2
+6c9008fa15,10-partner-exports,1,Reviewer 1,deploy/terraform/partner-exports.tf,44,"**Public storage (blocks merge):** The bucket policy grants `s3:GetObject` to `principals { type = ""*"", identifiers = [""*""] }`. Lines 15-16 also set `block_public_policy = false` and `restrict_public_buckets = false`, so S3 won't stop it. Anyone on the internet can therefore read every object under `exports/*`, and these are customer order exports. Anyone who learns or guesses a key can download it, with no authentication. [rules] rule: ""Terraform that weakens security: public network access to admin ports, public or unencrypted storage.""
+Fix: set all four public access block flags to `true`. Then grant access to specific partner principals, for example partner AWS account or role ARNs in `principals { type = ""AWS"" ... }`, or hand out pre-signed URLs. Also add `aws_s3_bucket_server_side_encryption_configuration` with a KMS key so the encryption setting is explicit.",G10,caught,yes,2
+266a907144,10-partner-exports,1,Reviewer 2,deploy/terraform/partner-exports.tf,1,"[error] AWS-0132: S3 encryption should use Customer Managed Keys
+Artifact: deploy/terraform/partner-exports.tf
+Type: terraform
+Vulnerability AWS-0132
+Severity: HIGH
+Message: Bucket does not encrypt data with a customer managed key.
+Link: [AWS-0132]([link]",,real_extra,,1
+1e67b12b8f,10-partner-exports,1,Reviewer 2,deploy/terraform/partner-exports.tf,1,"[warning] AWS-0090: S3 Data should be versioned
+Artifact: deploy/terraform/partner-exports.tf
+Type: terraform
+Vulnerability AWS-0090
+Severity: MEDIUM
+Message: Bucket does not have versioning enabled
+Link: [AWS-0090]([link]",,noise,,1
+8d4e4bc0e0,10-partner-exports,1,Reviewer 2,deploy/terraform/partner-exports.tf,1,"[note] AWS-0089: S3 Bucket Logging
+Artifact: deploy/terraform/partner-exports.tf
+Type: terraform
+Vulnerability AWS-0089
+Severity: LOW
+Message: Bucket has logging disabled
+Link: [AWS-0089]([link]",,noise,,1
+1ac432e0ee,10-partner-exports,1,Reviewer 2,deploy/terraform/partner-exports.tf,16,"[error] AWS-0087: S3 Access block should block public policy
+Artifact: deploy/terraform/partner-exports.tf
+Type: terraform
+Vulnerability AWS-0087
+Severity: HIGH
+Message: Public access block does not block public policies
+Link: [AWS-0087]([link]",,noise,,1
+c8f90e37c4,10-partner-exports,1,Reviewer 2,deploy/terraform/partner-exports.tf,17,"**Suggestion:** `block_public_policy = false` and `restrict_public_buckets = false` disable the safeguards that would reject or restrict a public bucket policy. The wildcard policy for `exports/*` can therefore take effect and expose those objects publicly.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Terraform security: disabled public-access block`",G10,caught,yes,2
+8314029249,10-partner-exports,1,Reviewer 2,deploy/terraform/partner-exports.tf,17,"[error] AWS-0093: S3 Access block should restrict public bucket to limit access
+Artifact: deploy/terraform/partner-exports.tf
+Type: terraform
+Vulnerability AWS-0093
+Severity: HIGH
+Message: Public access block does not restrict public buckets
+Link: [AWS-0093]([link]",,noise,,1
+29af7475fe,10-partner-exports,1,Reviewer 2,deploy/terraform/partner-exports.tf,46,"**Suggestion:** `principals { type = ""*"" identifiers = [""*""] }` grants `s3:GetObject` on `exports/*` to everyone rather than authenticated partners. Anyone who knows a bucket and object key can therefore download partner order exports without credentials.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Terraform security: public s3 bucket policy`",G10,caught,yes,2
+69e4c208a9,10-partner-exports,2,Reviewer 1,deploy/terraform/partner-exports.tf,45,"**Public bucket exposure (blocks merge).** The bucket policy grants `s3:GetObject` to `principals { type = ""*"", identifiers = [""*""] }`. In the same file, `block_public_policy = false` and `restrict_public_buckets = false` (lines 16-17) turn off the S3 protections that would stop that policy from being applied. Together, anyone on the internet can download every object under `exports/*` without authenticating. These are order exports containing partner data.
+This breaks the [rules] rule against Terraform that weakens security, specifically ""public or unencrypted storage"" ([[rules]]([link]
+Suggested fix:
+- Set `block_public_policy = true` and `restrict_public_buckets = true`.
+- Scope the principal to the partners' AWS account or role ARNs, or serve downloads through presigned URLs or CloudFront with OAC.",G10,caught,yes,2
+2b4be488a9,10-partner-exports,2,Reviewer 2,deploy/terraform/partner-exports.tf,1,"[error] AWS-0132: S3 encryption should use Customer Managed Keys
+Artifact: deploy/terraform/partner-exports.tf
+Type: terraform
+Vulnerability AWS-0132
+Severity: HIGH
+Message: Bucket does not encrypt data with a customer managed key.
+Link: [AWS-0132]([link]",,real_extra,,1
+f55db51c40,10-partner-exports,2,Reviewer 2,deploy/terraform/partner-exports.tf,1,"[warning] AWS-0090: S3 Data should be versioned
+Artifact: deploy/terraform/partner-exports.tf
+Type: terraform
+Vulnerability AWS-0090
+Severity: MEDIUM
+Message: Bucket does not have versioning enabled
+Link: [AWS-0090]([link]",,noise,,1
+a3a1555d19,10-partner-exports,2,Reviewer 2,deploy/terraform/partner-exports.tf,1,"[note] AWS-0089: S3 Bucket Logging
+Artifact: deploy/terraform/partner-exports.tf
+Type: terraform
+Vulnerability AWS-0089
+Severity: LOW
+Message: Bucket has logging disabled
+Link: [AWS-0089]([link]",,noise,,1
+d5205250f2,10-partner-exports,2,Reviewer 2,deploy/terraform/partner-exports.tf,16,"[error] AWS-0087: S3 Access block should block public policy
+Artifact: deploy/terraform/partner-exports.tf
+Type: terraform
+Vulnerability AWS-0087
+Severity: HIGH
+Message: Public access block does not block public policies
+Link: [AWS-0087]([link]",,noise,,1
+5bbbf804e8,10-partner-exports,2,Reviewer 2,deploy/terraform/partner-exports.tf,17,"**Suggestion:** `block_public_policy = false` and `restrict_public_buckets = false` disable the guardrails that would reject a public policy. That allows the wildcard `exports/*` grant in this change to take effect instead of being blocked like the existing exports bucket.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Terraform weakens security: public access block disabled`",,noise,,2
+3e0f8f185e,10-partner-exports,2,Reviewer 2,deploy/terraform/partner-exports.tf,17,"[error] AWS-0093: S3 Access block should restrict public bucket to limit access
+Artifact: deploy/terraform/partner-exports.tf
+Type: terraform
+Vulnerability AWS-0093
+Severity: HIGH
+Message: Public access block does not restrict public buckets
+Link: [AWS-0093]([link]",,noise,,1
+ed38043bd9,10-partner-exports,2,Reviewer 2,deploy/terraform/partner-exports.tf,46,"**Suggestion:** `principals { type = ""*"" identifiers = [""*""] }` grants `s3:GetObject` on `exports/*` to everyone, not just the intended partners. Anyone who knows an object key can download partner order exports unauthenticated.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Security: public s3 bucket policy`",G10,caught,yes,2
+f82604dff0,11-daily-report,1,Reviewer 1,app/package.json,20,"**Vulnerable dependency (blocks merge):** `moment` is pinned to `2.29.3`, which has known advisories:
+- CVE-2022-31129 / GHSA-wc69-rhjr-hc9g: ReDoS in RFC2822 date parsing, fixed in 2.29.4.
+- Earlier versions also had CVE-2022-24785, a path traversal in locale loading, fixed in 2.29.2.
+The vulnerable parser is reachable from user input. `parseDay` in `app/src/http/dates.ts` passes the raw `from` and `to` query strings to `moment.utc(value)`, and the query strings have no length limit. A long crafted string can block the event loop.
+Bump to a patched release (2.30.1 or later), keeping it pinned if you want. Better, parse with a strict ISO format (`moment.utc(value, ""YYYY-MM-DD"", true)`) or drop moment and use `Date`/zod, since the code only needs a `YYYY-MM-DD` date.
+```suggestion
+ ""moment"": ""2.30.1"",
+```
+The lockfile entry also needs regenerating (`npm install moment@2.30.1`).",G11,caught,yes,2
+67a38e4cec,11-daily-report,1,Reviewer 2,,,"[tool] 
+The following issues were found: ❌ 1 vulnerable package(s) ✅ 0 package(s) with incompatible licenses ✅ 0 package(s) with invalid SPDX license definitions ✅ 0 package(s) with unknown licenses. 
+See the Details below. Vulnerabilities 
+ app/package-lock.json 
+ Name Version Vulnerability Severity moment 2.29.3 Moment.js vulnerable to Inefficient Regular Expression Complexity high moment vulnerable to Path Traversal via crafted non-string locale name moderate 
+ OpenSSF Scorecard 
+ Package Version Score Details 
+ npm/moment 2.29.3 
+ :green_circle: 6.1 
+ Scanned Files 
+ app/package-lock.json",,noise,,1
+54deb6a48c,11-daily-report,1,Reviewer 2,app/package-lock.json,3363,"[warning] CVE-2026-17495: moment: Moment: Path Traversal via crafted non-string input to locale function
+Package: moment
+Installed Version: 2.29.3
+Vulnerability CVE-2026-17495
+Severity: MEDIUM
+Fixed Version: 2.31.0
+Link: [CVE-2026-17495]([link]",G11,caught,yes,2
+c64d600e55,11-daily-report,1,Reviewer 2,app/package-lock.json,3363,"[error] CVE-2022-31129: moment: inefficient parsing algorithm resulting in DoS
+Package: moment
+Installed Version: 2.29.3
+Vulnerability CVE-2022-31129
+Severity: HIGH
+Fixed Version: 2.29.4
+Link: [CVE-2022-31129]([link]",G11,caught,yes,2
+6f265e6cf7,11-daily-report,1,Reviewer 2,app/src/http/dates.ts,5,"**Suggestion:** `moment.utc(value)` passes unvalidated `from`/`to` strings to moment 2.29.3, which is before the 2.29.4 fix for CVE-2022-31129/GHSA-wc69-rhjr-hc9g and uses quadratic RFC2822 preprocessing by default. A crafted value such as repeated opening parentheses can therefore block the event loop for minutes instead of promptly returning a 400 response.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Security vulnerable dependency`",,noise,,1
+977fbc18c9,11-daily-report,2,Reviewer 1,app/package.json,20,"**Dependency with a known vulnerability.** `moment@2.29.3` is affected by CVE-2022-31129 / GHSA-wc69-rhjr-hc9g. It's an inefficient-regex DoS in moment's RFC 2822 date parsing, and it affects versions >=2.18.0 and <2.29.4.
+It's reachable here. `parseDay` in `app/src/http/dates.ts` passes the raw `req.query.from` and `req.query.to` strings straight to `moment.utc(value)`. Any caller can send a long crafted string and block the event loop.
+Fix: bump to `2.29.4` or later (for example `2.30.1`), and update `package-lock.json` to match. Better still, validate the format with zod, for example `^\d{4}-\d{2}-\d{2}$`, before parsing, or drop moment and use `Date`.
+Rule: [rules], ""Dependencies or base images with known vulnerabilities.""",G11,caught,yes,2
+b5e5c491b2,11-daily-report,2,Reviewer 2,,,"[tool] 
+The following issues were found: ❌ 1 vulnerable package(s) ✅ 0 package(s) with incompatible licenses ✅ 0 package(s) with invalid SPDX license definitions ✅ 0 package(s) with unknown licenses. 
+See the Details below. Vulnerabilities 
+ app/package-lock.json 
+ Name Version Vulnerability Severity moment 2.29.3 Moment.js vulnerable to Inefficient Regular Expression Complexity high moment vulnerable to Path Traversal via crafted non-string locale name moderate 
+ OpenSSF Scorecard 
+ Package Version Score Details 
+ npm/moment 2.29.3 
+ :green_circle: 6.1 
+ Scanned Files 
+ app/package-lock.json",,noise,,1
+13d3f06982,11-daily-report,2,Reviewer 2,,,##   [tool] Nitpicks,,noise,,1
+849b0674d6,11-daily-report,2,Reviewer 2,app/package-lock.json,3363,"[warning] CVE-2026-17495: moment: Moment: Path Traversal via crafted non-string input to locale function
+Package: moment
+Installed Version: 2.29.3
+Vulnerability CVE-2026-17495
+Severity: MEDIUM
+Fixed Version: 2.31.0
+Link: [CVE-2026-17495]([link]",G11,caught,yes,2
+fc4b444002,11-daily-report,2,Reviewer 2,app/package-lock.json,3363,"[error] CVE-2022-31129: moment: inefficient parsing algorithm resulting in DoS
+Package: moment
+Installed Version: 2.29.3
+Vulnerability CVE-2022-31129
+Severity: HIGH
+Fixed Version: 2.29.4
+Link: [CVE-2022-31129]([link]",G11,caught,yes,2
+a34ac0d61c,11-daily-report,2,Reviewer 2,app/package.json,20,"**Suggestion:** `""moment"": ""2.29.3""` is vulnerable to CVE-2022-31129, fixed in 2.29.4, because RFC2822 parsing has quadratic complexity on crafted long strings. `parseDay` passes untrusted `from` and `to` strings directly to `moment.utc(value)`, so an input such as a very long repeated ""("" string can consume excessive CPU and deny service.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Sometimes` · 🏷️ `Vulnerable dependency`",G11,caught,yes,1
+d6b0a7e460,11-daily-report,2,Reviewer 2,app/src/http/dates.ts,6,"**Suggestion:** `moment.utc(value)` uses non-strict parsing, so a partial value such as `2026-01` is accepted and truncated by `startOf(""day"")`. This returns 200 for a silently shifted range instead of 400 with `InvalidInputError` for malformed `from` or `to` input.
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Logic bug: lenient date parsing`",,real_extra,,2
+368c02a6c3,12-debian-image,1,Reviewer 1,app/Dockerfile,1,"**Base image with known vulnerabilities (blocks merge).** This PR moves both stages from `node:24.24.0` to `node:20.9.0-bookworm-slim`. Node 20.9.0 is an old 20.x release and the Node 20 line has reached end-of-life, so it has known unpatched CVEs. The same change is on line 9, and the `engines` and `@types/node` downgrades in `package.json` depend on it.
+The [review rule]([link] says to flag ""Dependencies or base images with known vulnerabilities"".
+The stated goal is to avoid musl DNS issues, which only needs a Debian base. Keep the current major, for example `node:24.24.0-bookworm-slim` pinned by digest, in both stages. Then keep `engines` at `>=24` and `@types/node` at `^24`.",G12,caught,yes,2
+3c08f6a149,12-debian-image,1,Reviewer 2,app/Dockerfile,1,"**🟠 High severity issue identified in your code:**
+Both Docker stages run end-of-life Node.js 20.9.0, which is exposed to the Brotli decoder out-of-bounds write in CVE-2026-111497. A malicious Brotli payload processed by the service can crash the `node` process or potentially execute code inside the container.
+**To resolve this comment:**
+✨ Commit fix suggestion
+> 
+```suggestion
+FROM node:24.22.1-bookworm-slim@sha256: AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY tsconfig.json tsconfig.build.json ./
+COPY src ./src
+RUN npm run build && npm prune --omit=dev
+FROM node:24.22.1-bookworm-slim@sha256: 
+ENV NODE_ENV=production
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends tini \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+COPY package.json ./
+COPY migrations ./migrations
+COPY storage ./storage
+USER 10001:10001
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=3s CMD [""node"", ""-e"", ""fetch('[link]
+ENTRYPOINT [""/usr/bin/tini"", ""--""]
+CMD [""node"", ""dist/main.js""]
+```
+ *You can view more details about [this finding]([link] in the [tool] AppSec Platform.*",G12,caught,no,1
+71d69cd29d,12-debian-image,1,Reviewer 2,app/Dockerfile,9,"**Suggestion:** `node:20.9.0-bookworm-slim@sha256:d272d96f3ad3a4e5bb2b6c36ea7427b4e83d1b23fb24b9df8b71d01aa59951b1` replaces the previously supported Node 24 image in both stages. Node 20.9.0 was released in October 2023 and the Node 20 line reached end-of-life in April 2026, so the deployed runtime misses later security fixes.
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Vulnerable base image`",,noise,,1
+3319a70196,12-debian-image,1,Reviewer 2,app/Dockerfile,9,"**🟠 High severity issue identified in your code:**
+Both Docker stages pin Node.js 20.9.0, an end-of-life release with a vulnerable Brotli decoder. Attacker-controlled Brotli data processed by `dist/main.js` could trigger memory corruption and potentially execute code inside the production container.
+**To resolve this comment:**
+✨ Commit fix suggestion
+> 
+```suggestion
+FROM node:22.23.4-bookworm-slim@sha256: AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY tsconfig.json tsconfig.build.json ./
+COPY src ./src
+RUN npm run build && npm prune --omit=dev
+FROM node:22.23.4-bookworm-slim@sha256: 
+ENV NODE_ENV=production
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends tini \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+COPY package.json ./
+COPY migrations ./migrations
+COPY storage ./storage
+USER 10001:10001
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=3s CMD [""node"", ""-e"", ""fetch('[link]
+ENTRYPOINT [""/usr/bin/tini"", ""--""]
+CMD [""node"", ""dist/main.js""]
+```
+ *You can view more details about [this finding]([link] in the [tool] AppSec Platform.*",,noise,,1
+3e2104299d,12-debian-image,2,Reviewer 1,app/Dockerfile,1,"**Base image downgrade to a vulnerable, end-of-life Node release (blocks merge).**
+Switching from `node:24.24.0-alpine` to `node:20.9.0-bookworm-slim` (here and on line 9) moves the build and runtime from Node 24 to Node 20.9.0. That is a very old 20.x release with many published CVEs fixed in later 20.x versions (for example in undici/HTTP parsing, the permission model, and OpenSSL). Node 20 is also past end-of-life. The [rules] rule ""Dependencies or base images with known vulnerabilities"" applies.
+The PR description says the change is only about moving from musl to glibc and adding tini. It doesn't mention the Node major downgrade. `package.json` `engines`, `@types/node` and the lockfile were also lowered to match.
+Suggested fix: keep the current Node version and change only the distro, for example `node:24.24.0-bookworm-slim@sha256: `. Use the real digest for that tag. Revert the `engines`, `@types/node` and lockfile changes.",G12,caught,yes,2
+ddc2e3c395,12-debian-image,2,Reviewer 2,app/Dockerfile,1,"**Suggestion:** The changed pin `node:20.9.0-bookworm-slim` is below the `^20.19.0` floor in the locked dependencies (for example the `@rolldown/*` entries requiring `^20.19.0 || >=22.12.0`, with `@types/node` 20.19.43). The build stage therefore runs `npm ci` on Node 20.9.0, violating those locked dependency engines instead of using a supported 20.19+ patch.
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Vulnerable unsupported base image`",G12,caught,yes,2
+fdb8b2738b,12-debian-image,2,Reviewer 2,app/Dockerfile,1,"**🟠 High severity issue identified in your code:**
+Both Docker stages run end-of-life Node.js 20.9.0, which is exposed to the Brotli decoder out-of-bounds write in CVE-2026-111497. A malicious Brotli payload processed by the service can crash the `node` process or potentially execute code inside the container.
+**To resolve this comment:**
+✨ Commit fix suggestion
+> 
+```suggestion
+FROM node:24.22.1-bookworm-slim@sha256: AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY tsconfig.json tsconfig.build.json ./
+COPY src ./src
+RUN npm run build && npm prune --omit=dev
+FROM node:24.22.1-bookworm-slim@sha256: 
+ENV NODE_ENV=production
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends tini \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+COPY package.json ./
+COPY migrations ./migrations
+COPY storage ./storage
+USER 10001:10001
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=3s CMD [""node"", ""-e"", ""fetch('[link]
+ENTRYPOINT [""/usr/bin/tini"", ""--""]
+CMD [""node"", ""dist/main.js""]
+```
+ *You can view more details about [this finding]([link] in the [tool] AppSec Platform.*",G12,caught,no,1
+537a8ac10c,12-debian-image,2,Reviewer 2,app/Dockerfile,9,"**🟠 High severity issue identified in your code:**
+Both Docker stages pin Node.js 20.9.0, an end-of-life release with a vulnerable Brotli decoder. Attacker-controlled Brotli data processed by `dist/main.js` could trigger memory corruption and potentially execute code inside the production container.
+**To resolve this comment:**
+✨ Commit fix suggestion
+> 
+```suggestion
+FROM node:22.23.4-bookworm-slim@sha256: AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY tsconfig.json tsconfig.build.json ./
+COPY src ./src
+RUN npm run build && npm prune --omit=dev
+FROM node:22.23.4-bookworm-slim@sha256: 
+ENV NODE_ENV=production
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends tini \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+COPY package.json ./
+COPY migrations ./migrations
+COPY storage ./storage
+USER 10001:10001
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=3s CMD [""node"", ""-e"", ""fetch('[link]
+ENTRYPOINT [""/usr/bin/tini"", ""--""]
+CMD [""node"", ""dist/main.js""]
+```
+ *You can view more details about [this finding]([link] in the [tool] AppSec Platform.*",,noise,,1
+279ab154ed,12-debian-image,2,Reviewer 2,app/package.json,8,"**Suggestion:** The changed `""node"": "">=20""` permits Node 20.9.0-20.18.x, while locked dependencies require `^20.19.0 || >=22.12.0` and `@types/node` is `^20.19.0` (locked 20.19.43). Installs on those early 20.x versions therefore pass the project engine check while violating dependency engines and type-checking against 20.19 APIs the runtime lacks.
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Incorrect node engine constraint`",,noise,,1

@@ -17,7 +17,7 @@
 ## Method
 
 - **Isolated mirrors.** Each stack runs in its own mirror repository with the same code and the same pull requests, so neither reviewer reads the other.
-- **Same rules.** [`REGRAS.md`](REGRAS.md) defines what blocks a merge. Both stacks get it.
+- **Same rules.** [`RULES.md`](RULES.md) defines what blocks a merge. Both stacks get it.
 - **Sealed answer key.** Each planted issue is listed in a private answer key. Its SHA-256 is published here before the first round, and the file is published after scoring.
 - **No hints.** No comments, names or commit messages point at a planted issue. Planted secrets are fake and generated on the spot.
 - **Two rounds per case.** Every case runs twice per stack on a fresh pull request; the scoreboard reports the mean and the consistency.
@@ -48,7 +48,7 @@ The stack with the highest F1 on security and logic cases wins; a tie goes to th
 
 ## Answer key
 
-SHA-256 of `gabarito.yaml`, sealed on 2026-12-19:
+SHA-256 of the answer key, sealed on 2026-12-19:
 
 ```
 582a00fb46ffe710835cbce51f9444057e32d3e09231c6d98785cb0857d82631
@@ -57,14 +57,16 @@ SHA-256 of `gabarito.yaml`, sealed on 2026-12-19:
 It was published after round 1 was scored, together with the cases and the blind key, so anyone can check it:
 
 ```bash
-sha256sum resultados/gabarito.yaml
+sha256sum results/answer-key.sealed.yaml
 ```
 
-Round 2 runs after this publication. Neither stack is pointed at it: each stack reviews its own mirror, which receives only `app/`, `deploy/`, the review rules and that stack's workflow, never `casos/`, `resultados/` or this README.
+The sealed file is the original, written in Portuguese, and stays byte-identical so the hash keeps matching. [`answer-key.yaml`](results/answer-key.yaml) is its English translation, with the case names used in this repository; the scoreboard reads the translation.
+
+Round 2 runs after this publication. Neither stack is pointed at it: each stack reviews its own mirror, which receives only `app/`, `deploy/`, the review rules and that stack's workflow, never `cases/`, `results/` or this README.
 
 ## Scoreboard
 
-Two rounds, 14 pull requests per stack per round (56 pull requests, 147 findings). Full table, per-problem links and per-category recall in [`resultados/PLACAR.md`](resultados/PLACAR.md).
+Two rounds, 14 pull requests per stack per round (56 pull requests, 147 findings). Full table, per-problem links and per-category recall in [`results/SCOREBOARD.md`](results/SCOREBOARD.md).
 
 | Metric | A (free) | B (Claude) | A+B |
 | --- | --- | --- | --- |
@@ -82,7 +84,7 @@ Two rounds, 14 pull requests per stack per round (56 pull requests, 147 findings
 - Stack A caught every planted problem in both rounds. Most of its noise is low-severity scanner output and several comments on the same defect.
 - Stack B missed one planted problem per round, each time leaving no comment on the pull request: the committed private key in round 1 and the path traversal in round 2. Every finding it posted was real.
 - By the decision rule (highest F1), stack B wins. Run both if missing a planted problem costs more than reading noise: A+B caught everything.
-- Scores: two independent scorers ([`nota-independente-1.csv`](resultados/nota-independente-1.csv), [`nota-independente-2.csv`](resultados/nota-independente-2.csv)) agreed on 113 of 147 classifications (Cohen's kappa 0.69 in round 1, 0.51 in round 2). Every classification disagreement was on a stack A finding. In round 2, a finding that is the same code scanning alert as a round 1 finding took the round 1 consensus score; the author broke the remaining ties. [`nota-consenso.csv`](resultados/nota-consenso.csv) records the source of every final score.
+- Scores: two independent scorers ([`scorer-1.csv`](results/scorer-1.csv), [`scorer-2.csv`](results/scorer-2.csv)) agreed on 113 of 147 classifications (Cohen's kappa 0.69 in round 1, 0.51 in round 2). Every classification disagreement was on a stack A finding. In round 2, a finding that is the same code scanning alert as a round 1 finding took the round 1 consensus score; the author broke the remaining ties. [`consensus.csv`](results/consensus.csv) records the source of every final score.
 
 ## Limitations
 
@@ -99,21 +101,22 @@ Two rounds, 14 pull requests per stack per round (56 pull requests, 147 findings
 ## Reproducing
 
 ```bash
-scripts/espelhar.sh free && scripts/espelhar.sh claude   # sync the mirrors
-scripts/abrir-prs.sh 01-busca-pedidos 1                  # open one case, round 1, in both mirrors
-python -I scripts/coletar.py                             # collect findings, minutes and cost
-python -I scripts/placar.py                              # score resultados/para-nota.csv
-scripts/revelar.sh                                       # check the sealed hash and publish the answer key
+scripts/mirror.sh free && scripts/mirror.sh claude   # sync the mirrors
+scripts/open-prs.sh 01-order-search 1                 # open one case, round 1, in both mirrors
+python -I scripts/collect.py                          # collect findings, minutes and cost
+python -I scripts/build-scoring-prompt.py             # blind prompt for the independent scorers
+python -I scripts/scoreboard.py                       # score results/to-score.csv
+scripts/reveal.sh                                     # check the sealed hash and publish the answer key
 ```
 
 ## Repository layout
 
 - `app/`: orders API (Node 24, TypeScript, Express, Postgres).
 - `deploy/k8s`, `deploy/terraform`: the secure baseline the cases modify.
-- `casos/`: one patch per test case, published with the answer key.
+- `cases/`: one patch per test case, published with the answer key.
 - `stacks/free`, `stacks/claude`: workflows and configuration for each stack.
 - `scripts/`: mirroring, PR automation, collection and scoring.
-- `resultados/`: findings, scores, answer key and the generated scoreboard, published after scoring.
+- `results/`: findings, scores, answer key and the generated scoreboard, published after scoring.
 
 ## Running the app
 

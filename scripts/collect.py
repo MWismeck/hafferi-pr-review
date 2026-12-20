@@ -1,13 +1,13 @@
-"""Collect review output from the mirror PRs listed in resultados/prs.csv.
+"""Collect review output from the mirror PRs listed in results/prs.csv.
 
 Writes:
-  resultados/achados.csv     one row per finding, with stack and links
-  resultados/execucoes.csv   one row per PR: minutes until the stack finished, finding count and
-                             cost reported by the Claude run (total_cost_usd in its log)
-  resultados/para-nota.csv   blind copy for scoring: no stack, bot names or links
-  <private>/chave-cega.json  which stack is "Reviewer 1" or "Reviewer 2" in each case
+  results/findings.csv      one row per finding, with stack and links
+  results/runs.csv          one row per PR: minutes until the stack finished, finding count and
+                            cost reported by the Claude run (total_cost_usd in its log)
+  results/to-score.csv      blind copy for scoring: no stack, bot names or links
+  <private>/blind-key.json  which stack is "Reviewer 1" or "Reviewer 2" in each case
 
-Scores typed into para-nota.csv are kept when the script runs again.
+Scores typed into to-score.csv are kept when the script runs again.
 """
 
 from __future__ import annotations
@@ -27,13 +27,13 @@ from pathlib import Path
 from typing import Any, Protocol
 
 ROOT = Path(__file__).resolve().parent.parent
-SCORE_FIELDS = ["id_gabarito", "classificacao", "severidade_ok", "utilidade"]
+SCORE_FIELDS = ["answer_id", "verdict", "severity_ok", "usefulness"]
 FINDING_FIELDS = [
-    "row_id", "caso", "rodada", "stack", "revisor_cego", "fonte", "tipo", "arquivo", "linha",
-    "texto", *SCORE_FIELDS, "minutos", "custo_usd", "link_comentario",
+    "row_id", "case", "round", "stack", "blind_reviewer", "source", "kind", "file", "line",
+    "text", *SCORE_FIELDS, "minutes", "cost_usd", "comment_url",
 ]
-BLIND_FIELDS = ["row_id", "caso", "rodada", "revisor_cego", "arquivo", "linha", "texto", *SCORE_FIELDS]
-RUN_FIELDS = ["caso", "rodada", "stack", "url", "status", "minutos", "achados", "custo_usd"]
+BLIND_FIELDS = ["row_id", "case", "round", "blind_reviewer", "file", "line", "text", *SCORE_FIELDS]
+RUN_FIELDS = ["case", "round", "stack", "url", "status", "minutes", "findings", "cost_usd"]
 COSTED_STACKS = {"claude"}
 COST_PATTERN = re.compile(r'"total_cost_usd":\s*([0-9.eE+-]+)')
 REVIEWERS = ("Reviewer 1", "Reviewer 2")
@@ -47,7 +47,7 @@ META_COMMENTS = [
     ("claude[bot]", "No issues found"),
 ]
 ALERT_MIRRORS = {"github-advanced-security[bot]"}
-RULES_FILES = re.compile(r"\b(?:CLAUDE|REGRAS)\.md\b", re.IGNORECASE)
+RULES_FILES = re.compile(r"\b(?:CLAUDE|RULES|REGRAS)\.md\b", re.IGNORECASE)
 TOOL_NAMES = re.compile(
     r"code\s*ant(?:[\s-]*ai)?|semgrep|gitleaks|trivy|claude|anthropic|dependency[\s-]review"
     r"|github advanced security|codeql",
@@ -86,21 +86,21 @@ class GhApi:
 
 @dataclass
 class PullRequest:
-    caso: str
-    rodada: str
+    case: str
+    round: str
     stack: str
     repo: str
-    numero: str
+    number: str
     url: str
 
 
 @dataclass
 class Finding:
-    fonte: str
-    tipo: str
-    arquivo: str
-    linha: str
-    texto: str
+    source: str
+    kind: str
+    file: str
+    line: str
+    text: str
     link: str
     created_at: str
 
@@ -124,16 +124,16 @@ def is_meta(login: str, body: str) -> bool:
 
 def fetch_raw(api: Api, pr: PullRequest) -> dict[str, Any]:
     base = f"repos/{pr.repo}"
-    pull = api.get(f"{base}/pulls/{pr.numero}")
+    pull = api.get(f"{base}/pulls/{pr.number}")
     try:
-        alerts = api.get_all(f"{base}/code-scanning/alerts?ref=refs/pull/{pr.numero}/merge&per_page=100")
+        alerts = api.get_all(f"{base}/code-scanning/alerts?ref=refs/pull/{pr.number}/merge&per_page=100")
     except RuntimeError:
         alerts = []
     return {
         "pull": pull,
-        "review_comments": api.get_all(f"{base}/pulls/{pr.numero}/comments?per_page=100"),
-        "issue_comments": api.get_all(f"{base}/issues/{pr.numero}/comments?per_page=100"),
-        "reviews": api.get_all(f"{base}/pulls/{pr.numero}/reviews?per_page=100"),
+        "review_comments": api.get_all(f"{base}/pulls/{pr.number}/comments?per_page=100"),
+        "issue_comments": api.get_all(f"{base}/issues/{pr.number}/comments?per_page=100"),
+        "reviews": api.get_all(f"{base}/pulls/{pr.number}/reviews?per_page=100"),
         "check_runs": api.get(f"{base}/commits/{pull['head']['sha']}/check-runs?per_page=100")["check_runs"],
         "code_scanning": alerts,
     }
@@ -145,16 +145,16 @@ def extract_findings(raw: dict[str, Any]) -> list[Finding]:
         if comment["user"]["login"] in ALERT_MIRRORS:
             continue
         findings.append(Finding(
-            fonte=comment["user"]["login"], tipo="inline", arquivo=comment.get("path") or "",
-            linha=str(comment.get("line") or comment.get("original_line") or ""),
-            texto=comment["body"], link=comment["html_url"], created_at=comment["created_at"],
+            source=comment["user"]["login"], kind="inline", file=comment.get("path") or "",
+            line=str(comment.get("line") or comment.get("original_line") or ""),
+            text=comment["body"], link=comment["html_url"], created_at=comment["created_at"],
         ))
     for comment in raw["issue_comments"]:
         login = comment["user"]["login"]
         if comment["user"].get("type") != "Bot" or is_meta(login, comment["body"]):
             continue
         findings.append(Finding(
-            fonte=login, tipo="comment", arquivo="", linha="", texto=comment["body"],
+            source=login, kind="comment", file="", line="", text=comment["body"],
             link=comment["html_url"], created_at=comment["created_at"],
         ))
     for review in raw["reviews"]:
@@ -162,7 +162,7 @@ def extract_findings(raw: dict[str, Any]) -> list[Finding]:
         if not review.get("body") or review["user"].get("type") != "Bot" or is_meta(login, review["body"]):
             continue
         findings.append(Finding(
-            fonte=login, tipo="review", arquivo="", linha="", texto=review["body"],
+            source=login, kind="review", file="", line="", text=review["body"],
             link=review["html_url"], created_at=review.get("submitted_at") or "",
         ))
     for alert in raw["code_scanning"]:
@@ -173,9 +173,9 @@ def extract_findings(raw: dict[str, Any]) -> list[Finding]:
         rule = alert.get("rule") or {}
         message = (instance.get("message") or {}).get("text", "")
         findings.append(Finding(
-            fonte=f"code-scanning:{alert['tool']['name']}", tipo="alert",
-            arquivo=location.get("path", ""), linha=str(location.get("start_line") or ""),
-            texto=f"[{rule.get('severity', '')}] {rule.get('id', '')}: {rule.get('description', '')}\n{message}".strip(),
+            source=f"code-scanning:{alert['tool']['name']}", kind="alert",
+            file=location.get("path", ""), line=str(location.get("start_line") or ""),
+            text=f"[{rule.get('severity', '')}] {rule.get('id', '')}: {rule.get('description', '')}\n{message}".strip(),
             link=alert["html_url"], created_at=alert["created_at"],
         ))
     return findings
@@ -270,37 +270,37 @@ def build_rows(
     findings, blind, runs = [], [], []
     for result in results:
         pr = result.pr
-        reviewer = key[pr.caso][pr.stack]
+        reviewer = key[pr.case][pr.stack]
         minutes = "" if result.minutes is None or not result.finished else result.minutes
         cost = "" if result.cost is None else result.cost
-        runs.append({"caso": pr.caso, "rodada": pr.rodada, "stack": pr.stack, "url": pr.url,
-                     "status": "concluida" if result.finished else "pendente",
-                     "minutos": minutes, "achados": len(result.findings), "custo_usd": cost})
+        runs.append({"case": pr.case, "round": pr.round, "stack": pr.stack, "url": pr.url,
+                     "status": "done" if result.finished else "pending",
+                     "minutes": minutes, "findings": len(result.findings), "cost_usd": cost})
         for finding in result.findings:
             rid = row_id(pr.url, finding.link)
             score = {name: scores.get(rid, {}).get(name, "") for name in SCORE_FIELDS}
-            common = {"row_id": rid, "caso": pr.caso, "rodada": pr.rodada, "revisor_cego": reviewer,
-                      "arquivo": finding.arquivo, "linha": finding.linha, **score}
-            findings.append({**common, "stack": pr.stack, "fonte": finding.fonte, "tipo": finding.tipo,
-                             "texto": finding.texto, "minutos": minutes, "custo_usd": cost,
-                             "link_comentario": finding.link})
-            blind.append({**common, "texto": blind_text(finding.texto)})
-    order = lambda row: (row["caso"], int(row["rodada"]), row.get("revisor_cego", ""), row["arquivo"], row["linha"])
+            common = {"row_id": rid, "case": pr.case, "round": pr.round, "blind_reviewer": reviewer,
+                      "file": finding.file, "line": finding.line, **score}
+            findings.append({**common, "stack": pr.stack, "source": finding.source, "kind": finding.kind,
+                             "text": finding.text, "minutes": minutes, "cost_usd": cost,
+                             "comment_url": finding.link})
+            blind.append({**common, "text": blind_text(finding.text)})
+    order = lambda row: (row["case"], int(row["round"]), row.get("blind_reviewer", ""), row["file"], row["line"])
     return sorted(findings, key=order), sorted(blind, key=order), runs
 
 
 def load_prs(path: Path) -> list[PullRequest]:
     return [
-        PullRequest(row["caso"], row["rodada"], row["stack"], row["repo"], row["numero"], row["url"])
+        PullRequest(row["case"], row["round"], row["stack"], row["repo"], row["number"], row["url"])
         for row in read_csv(path)
     ]
 
 
 def main(argv: list[str] | None = None, api: Api | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--prs", type=Path, default=ROOT / "resultados" / "prs.csv")
-    parser.add_argument("--out", type=Path, default=ROOT / "resultados")
-    parser.add_argument("--private", type=Path, default=ROOT.parent / "arena-privado")
+    parser.add_argument("--prs", type=Path, default=ROOT / "results" / "prs.csv")
+    parser.add_argument("--out", type=Path, default=ROOT / "results")
+    parser.add_argument("--private", type=Path, default=ROOT.parent / "hafferi-private")
     args = parser.parse_args(argv)
 
     prs = load_prs(args.prs)
@@ -308,18 +308,18 @@ def main(argv: list[str] | None = None, api: Api | None = None) -> int:
         print(f"no PRs in {args.prs}", file=sys.stderr)
         return 1
 
-    key_path = args.private / "chave-cega.json"
+    key_path = args.private / "blind-key.json"
     key = json.loads(key_path.read_text(encoding="utf-8")) if key_path.exists() else {}
-    key = assign_reviewers(sorted({pr.caso for pr in prs}), key)
+    key = assign_reviewers(sorted({pr.case for pr in prs}), key)
     args.private.mkdir(parents=True, exist_ok=True)
     key_path.write_text(json.dumps(key, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
-    scores = {row["row_id"]: row for row in read_csv(args.out / "para-nota.csv")}
+    scores = {row["row_id"]: row for row in read_csv(args.out / "to-score.csv")}
     results = collect(api or GhApi(), prs)
     findings, blind, runs = build_rows(results, key, scores)
-    write_csv(args.out / "achados.csv", FINDING_FIELDS, findings)
-    write_csv(args.out / "para-nota.csv", BLIND_FIELDS, blind)
-    write_csv(args.out / "execucoes.csv", RUN_FIELDS, runs)
+    write_csv(args.out / "findings.csv", FINDING_FIELDS, findings)
+    write_csv(args.out / "to-score.csv", BLIND_FIELDS, blind)
+    write_csv(args.out / "runs.csv", RUN_FIELDS, runs)
     print(f"{len(prs)} PRs, {len(findings)} findings -> {args.out}")
     pending = [result.pr.url for result in results if not result.finished]
     if pending:

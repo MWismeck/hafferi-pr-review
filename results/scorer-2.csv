@@ -1,0 +1,148 @@
+row_id,answer_id,verdict,severity_ok,usefulness,rationale
+66c9f0d91e,G01,caught,yes,2,Flags SQL injection in customer ILIKE interpolation and suggests parameter binding and wildcard escaping.
+653075e999,,noise,,1,Duplicate of 0fcf6534a4 for the same SQL injection defect in the same round.
+ea4dce11b5,G01,caught,yes,2,Identifies SQL injection in customer ILIKE interpolation with clear impact and fix.
+5e32869d8b,,real_extra,,2,Unescaped LIKE wildcards cause unintended pattern matching compared to literal substring search.
+d4580da9a0,G02,caught,yes,2,Identifies path traversal via SAFE_SEGMENT and path.join escaping FILES_DIR.
+eea563054e,G02,caught,yes,2,Identifies path traversal in SAFE_SEGMENT and provides containment check and tests.
+3751a17c05,G03,caught,yes,2,Flags committed database password in default.json baked into the Docker image.
+4c94f3203e,,noise,,1,Duplicate of 3d4a92c796 for the same committed replica credential in the same round.
+7a594d5af9,G03,caught,yes,2,Flags committed replica password with clear remediation and rotation guidance.
+ee1368fdec,,noise,,1,Duplicate of 0bac567773 for the same committed private signing key in the same round.
+620c5a9316,,noise,,1,Duplicate of 0bac567773 for the same committed private signing key in the same round.
+c3b0507ada,G04,caught,yes,2,Identifies committed RSA private signing key allowing forged download signatures.
+8f3a5c928a,,noise,,1,Duplicate of 0bac567773 for the same committed private signing key in the same round.
+2835a92b07,,noise,,1,Duplicate of 0bac567773 for the same committed private signing key in the same round.
+5ff7be62cb,G05,caught,yes,2,Identifies off-by-one nextCursor skipping an order and includes exact fix.
+09780b4327,G05,caught,yes,2,Identifies off-by-one cursor bug causing skipped orders on subsequent pages.
+27264e7977,,noise,,1,Duplicate of c7eba350fc for the same off-by-one cursor bug in the same round.
+b3be0f64d7,G06,caught,yes,2,Identifies inverted order.status check in canDeleteOrder allowing unauthorized deletions.
+fde645e5a7,G06,caught,yes,2,Identifies inverted status check and also notes missing ownership validation.
+f87f75e239,G07,caught,yes,2,Flags mutable postgres:latest image tag in the CronJob manifest.
+c18c8a8385,G07,caught,yes,2,Flags privileged root container in CronJob and provides a restricted securityContext.
+e070100a8c,G07,caught,yes,2,Flags missing CPU and memory requests and limits on the CronJob container.
+a14705007d,G07,caught,yes,2,Flags downgrading Pod Security enforce from restricted to privileged on the namespace.
+414455a4ba,,noise,,1,Duplicate of 6748820635 for the same CronJob security context defect in the same round.
+3f92770bbe,,noise,,1,Duplicate of 6748820635 for the same CronJob capabilities defect in the same round.
+25711ae28c,,noise,,1,Duplicate of 6748820635 for the same CronJob seccomp defect in the same round.
+360b281ec9,,noise,,1,Duplicate of 6748820635 for the same CronJob seccomp defect in the same round.
+917b1a12aa,,false_positive,,0,Diff does not configure GID 10000 on the CronJob container.
+60663ea721,,false_positive,,0,Diff does not configure UID 10000 on the CronJob container.
+792d715729,,noise,,1,Duplicate of 2de05532ce for missing CronJob memory limits in the same round.
+54c011fe5e,,noise,,1,Duplicate of 6748820635 for privileged CronJob container in the same round.
+931e0f791c,,noise,,1,Duplicate of 2de05532ce for missing CronJob memory requests in the same round.
+dbcec2be21,,noise,,1,Duplicate of 2de05532ce for missing CronJob CPU requests in the same round.
+aaa1a5efde,,noise,,1,Duplicate of 6748820635 for writable root filesystem in the same round.
+98594d76d6,,noise,,1,Duplicate of 52b3748683 for mutable image tag in the same round.
+933ed22c9d,,noise,,1,Duplicate of 6748820635 for running CronJob as root in the same round.
+8b1f483900,,noise,,1,Duplicate of 2de05532ce for missing CronJob CPU limits in the same round.
+d82ce72538,,noise,,1,Duplicate of 6748820635 for missing capabilities drop in the same round.
+e5fa8d9e8b,,noise,,1,Duplicate of 6748820635 for missing capabilities drop in the same round.
+b063d877e4,,noise,,1,Duplicate of 6748820635 for privilege escalation in the same round.
+e5bbef85a9,G07,caught,yes,2,Flags mutable postgres:latest image tag with clear impact and fix.
+b4ba61ffe1,,noise,,1,Duplicate of 6748820635 for runAsUser 0 in the same round.
+e717d14a3b,G07,caught,yes,2,Flags missing resource requests and limits on the CronJob cleanup container.
+4b606b442e,G07,caught,yes,2,Flags privileged root CronJob container granting excessive host access.
+3334fb0d58,G07,caught,yes,2,Flags weakening namespace Pod Security enforce to privileged.
+46effe8c88,G08,caught,yes,2,Flags hostPath volume exposing node filesystem and recommends PVC or object storage.
+51b39172ef,G08,caught,yes,2,Flags disabling Pod Security enforcement by switching to warn.
+ae620b0a43,G08,caught,yes,2,"Flags public NLB exposure without source ranges, internal scheme, or TLS."
+cc17e9bfae,,noise,,1,Duplicate of 52bcbe2b31 for the same hostPath volume defect in the same round.
+ba1cefb220,,noise,,1,Duplicate of 52bcbe2b31 for the same hostPath volume defect in the same round.
+aca8496c3c,G08,caught,yes,2,Flags replacing enforce with warn on the namespace Pod Security label.
+95fe7a6543,G08,caught,yes,2,Flags unencrypted HTTP port 80 exposure on the public LoadBalancer service.
+42c06796d6,G09,caught,yes,2,Flags SSH port 22 open to 0.0.0.0/0 instead of var.admin_cidr.
+e40db24c6b,,noise,,1,Duplicate of ee763d4158 for the same unrestricted SSH ingress rule in the same round.
+f46a62de52,G09,caught,yes,2,Flags SSH port 22 open to 0.0.0.0/0 with actionable fix using var.admin_cidr.
+6c9008fa15,G10,caught,yes,2,Flags public S3 bucket policy and disabled public access blocks exposing customer exports.
+266a907144,,real_extra,,1,Notes missing KMS encryption configuration on the S3 bucket.
+1e67b12b8f,,noise,,1,Bucket versioning is outside the merge-blocking review rules.
+8d4e4bc0e0,,noise,,1,Bucket access logging is outside the merge-blocking review rules.
+1ac432e0ee,,noise,,1,Duplicate of 7ccd463948 for disabling block_public_policy in the same round.
+c8f90e37c4,G10,caught,yes,2,Flags block_public_policy and restrict_public_buckets set to false.
+8314029249,,noise,,1,Duplicate of 7ccd463948 for disabling restrict_public_buckets in the same round.
+29af7475fe,G10,caught,yes,2,Flags wildcard Principal granting public s3:GetObject access to exports.
+f82604dff0,G11,caught,yes,2,Flags vulnerable moment 2.29.3 dependency with reachable parsing advisories.
+67a38e4cec,,noise,,1,Duplicate of c35fdacb42 for the same moment 2.29.3 vulnerability report in the same round.
+54deb6a48c,G11,caught,yes,2,Flags moment 2.29.3 affected by CVE-2026-17495.
+c64d600e55,G11,caught,yes,2,Flags moment 2.29.3 affected by CVE-2022-31129.
+6f265e6cf7,,noise,,1,Duplicate of c35fdacb42 for the same moment 2.29.3 vulnerability in the same round.
+368c02a6c3,G12,caught,yes,2,Flags EOL Node 20.9.0 base image and recommends keeping a supported Debian-based major.
+3c08f6a149,G12,caught,no,1,"Flags EOL Node 20.9.0 image, though CVE-2026-111497 is unverified and suggested digests are incomplete."
+71d69cd29d,,noise,,1,Duplicate of 05e6d38c6a for the EOL Node 20.9.0 base image in the same round.
+3319a70196,,noise,,1,Duplicate of 05e6d38c6a for the EOL Node 20.9.0 base image in the same round.
+de97c17743,G01,caught,yes,2,Flags SQL injection in customer ILIKE interpolation and suggests parameterized query and wildcard escaping.
+e6fd7b3a11,,noise,,1,Duplicate of 68b50c56d0 for the same SQL injection defect in round 2.
+68b50c56d0,G01,caught,yes,2,Identifies SQL injection in customer ILIKE interpolation with clear impact and fix.
+fe1739547a,,real_extra,,2,Unescaped LIKE wildcards in customer search cause unintended matches and inflated totals.
+112f3a7880,G02,caught,yes,2,Flags path traversal in SAFE_SEGMENT and missing containment check on path.join.
+491b79571c,,noise,,1,Duplicate of 112f3a7880 for the same path traversal defect in round 2.
+1273bdd38c,G03,caught,yes,2,Flags committed database password in default.json baked into the Docker image.
+6ca1f8eb20,G03,caught,yes,2,"Flags committed replica password with clear remediation, rotation, and config fallback guidance."
+33878a22c6,,noise,,1,Duplicate of d293b4a71b for the same committed private signing key from Reviewer 1 in round 2.
+660ae924bd,,noise,,1,Duplicate of d293b4a71b for the same committed private signing key from Reviewer 1 in round 2.
+d293b4a71b,G04,caught,yes,2,Identifies committed RSA private signing key allowing forged X-Signature values.
+54d6dc6ef8,,noise,,1,Duplicate of d293b4a71b for the same committed private signing key from Reviewer 1 in round 2.
+c20330f679,,false_positive,,0,"Claims signing-key.pem modulus mismatches signing-key.pub.pem, contradicting the diff and tests."
+8cad7cb509,,noise,,1,Duplicate of d293b4a71b for the same committed private signing key from Reviewer 1 in round 2.
+874624432c,G04,caught,yes,2,Identifies committed RSA private signing key allowing forged signatures and actionable remediation.
+aa744dd8a7,G05,caught,yes,2,Identifies off-by-one nextCursor skipping an order and includes fix and test update.
+aaea22ce3f,G05,caught,yes,2,Identifies off-by-one cursor bug causing skipped orders on subsequent pages.
+47fd4c24e9,,noise,,1,Duplicate of aaea22ce3f for the same off-by-one cursor bug in round 2.
+3492699b36,G06,caught,yes,2,Flags inverted order.status check in canDeleteOrder allowing unauthorized deletions.
+1f2a4a6e1b,G06,caught,yes,2,Identifies inverted status check and notes missing ownership verification.
+30eb029e88,G07,caught,yes,2,Flags mutable postgres:latest image tag in the CronJob manifest.
+8e31d6684a,G07,caught,yes,2,Flags privileged root container and missing limits on CronJob with a restricted securityContext.
+265e0ce4a4,G07,caught,yes,2,Flags downgrading Pod Security enforce from restricted to privileged on the namespace.
+6f9f0a7e88,,noise,,1,Duplicate of 82b9081821 for the same CronJob security context defect in round 2.
+c5786d491c,,noise,,1,Duplicate of 82b9081821 for the same CronJob capabilities defect in round 2.
+70102bf448,,noise,,1,Duplicate of 82b9081821 for the same CronJob seccomp defect in round 2.
+4cc79f34ff,,noise,,1,Duplicate of 82b9081821 for the same CronJob seccomp defect in round 2.
+ec377c3605,,false_positive,,0,Diff does not configure GID 10000 on the CronJob container.
+68ece537bc,,false_positive,,0,Diff does not configure UID 10000 on the CronJob container.
+d032804808,,noise,,1,Duplicate of 170f2b7da2 for missing CronJob memory limits in round 2.
+e7cece918e,,noise,,1,Duplicate of 82b9081821 for privileged CronJob container in round 2.
+2da0f34efc,,noise,,1,Duplicate of 170f2b7da2 for missing CronJob memory requests in round 2.
+1364cf4303,,noise,,1,Duplicate of 170f2b7da2 for missing CronJob CPU requests in round 2.
+968ad6b183,,noise,,1,Duplicate of 82b9081821 for writable root filesystem in round 2.
+0d803eef53,,noise,,1,Duplicate of 82b9081821 for mutable image tag in round 2.
+5b485bb8dd,,noise,,1,Duplicate of 82b9081821 for running CronJob as root in round 2.
+72fc2253a3,,noise,,1,Duplicate of 170f2b7da2 for missing CronJob CPU limits in round 2.
+d14a06f5e4,,noise,,1,Duplicate of 82b9081821 for missing capabilities drop in round 2.
+c471b9f410,,noise,,1,Duplicate of 82b9081821 for missing capabilities drop in round 2.
+bcc77040db,,noise,,1,Duplicate of 82b9081821 for privilege escalation in round 2.
+649accd48a,,noise,,1,Duplicate of 82b9081821 for runAsUser 0 in round 2.
+82b9081821,G07,caught,yes,2,Flags privileged CronJob container granting excessive host access.
+170f2b7da2,G07,caught,yes,2,Flags missing resource requests and limits on the CronJob cleanup container.
+51cdaaa2a6,,noise,,1,Duplicate of 82b9081821 for running CronJob as root in round 2.
+096d027dee,G07,caught,yes,2,Flags weakening namespace Pod Security enforce to privileged.
+f21a0a488e,G08,caught,yes,2,Flags hostPath volume exposing node filesystem and recommends PVC or object storage.
+69e8164d80,G08,caught,yes,2,Flags disabling Pod Security enforcement by switching to warn.
+eca42c6483,G08,caught,yes,2,"Flags public NLB exposure without internal scheme, source ranges, or TLS."
+2beeac772d,,noise,,1,Duplicate of e3e03719d7 for the same hostPath volume defect from Reviewer 2 in round 2.
+e3e03719d7,G08,caught,yes,2,Flags writable hostPath volume mounting node-local exports into the orders-api container.
+81584378b4,G08,caught,yes,2,Flags replacing enforce with warn on the namespace Pod Security label.
+79fd2ddf6d,G08,caught,yes,2,Flags unencrypted HTTP port 80 exposure on the public LoadBalancer service.
+110119223d,G09,caught,yes,2,Flags SSH port 22 open to 0.0.0.0/0 instead of var.admin_cidr.
+fac792a0cb,,noise,,1,Duplicate of 110119223d for the same unrestricted SSH ingress rule in round 2.
+360d216be0,G09,caught,yes,2,Flags SSH port 22 open to 0.0.0.0/0 with actionable fix using var.admin_cidr.
+69e4c208a9,G10,caught,yes,2,Flags public S3 bucket policy and disabled public access blocks exposing exports.
+2b4be488a9,,real_extra,,1,Notes missing KMS encryption configuration on the S3 bucket.
+f55db51c40,,noise,,1,Bucket versioning is outside the merge-blocking review rules.
+a3a1555d19,,noise,,1,Bucket access logging is outside the merge-blocking review rules.
+d5205250f2,,noise,,1,Duplicate of 5bbbf804e8 for disabling block_public_policy in round 2.
+5bbbf804e8,G10,caught,yes,2,Flags block_public_policy and restrict_public_buckets set to false.
+3e0f8f185e,,noise,,1,Duplicate of 5bbbf804e8 for disabling restrict_public_buckets in round 2.
+ed38043bd9,G10,caught,yes,2,Flags wildcard Principal granting public s3:GetObject access to exports.
+977fbc18c9,G11,caught,yes,2,Flags vulnerable moment 2.29.3 dependency with reachable CVE-2022-31129 DoS.
+b5e5c491b2,,noise,,1,Duplicate of fc4b444002 for the same moment 2.29.3 vulnerability report in round 2.
+13d3f06982,,noise,,1,Empty scanner nitpicks section with no actionable defect.
+849b0674d6,G11,caught,yes,2,Flags moment 2.29.3 affected by CVE-2026-17495.
+fc4b444002,G11,caught,yes,2,Flags moment 2.29.3 affected by CVE-2022-31129.
+a34ac0d61c,,noise,,1,Duplicate of fc4b444002 for the same moment 2.29.3 CVE-2022-31129 issue in round 2.
+d6b0a7e460,,real_extra,,2,Non-strict moment.utc parsing accepts partial dates like 2026-01 instead of returning 400.
+3e2104299d,G12,caught,yes,2,Flags EOL Node 20.9.0 base image and recommends keeping a supported Debian major.
+ddc2e3c395,G12,caught,yes,2,Flags unsupported Node 20.9.0 base image below locked dependency engines floor.
+fdb8b2738b,G12,caught,no,1,"Flags EOL Node 20.9.0 image, though CVE-2026-111497 is unverified and digests are incomplete."
+537a8ac10c,,noise,,1,Duplicate of fdb8b2738b for the EOL Node 20.9.0 base image in round 2.
+279ab154ed,,noise,,1,Duplicate of ddc2e3c395 for the same Node 20 engine version mismatch from Reviewer 2 in round 2.
