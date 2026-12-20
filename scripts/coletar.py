@@ -237,8 +237,8 @@ def blind_text(text: str) -> str:
     return re.sub(r"\n\s*\n+", "\n", text).strip()
 
 
-def row_id(link: str) -> str:
-    return hashlib.sha1(link.encode()).hexdigest()[:10]
+def row_id(pr_url: str, link: str) -> str:
+    return hashlib.sha1(f"{pr_url}|{link}".encode()).hexdigest()[:10]
 
 
 def assign_reviewers(cases: list[str], key: dict[str, dict[str, str]]) -> dict[str, dict[str, str]]:
@@ -277,7 +277,7 @@ def build_rows(
                      "status": "concluida" if result.finished else "pendente",
                      "minutos": minutes, "achados": len(result.findings), "custo_usd": cost})
         for finding in result.findings:
-            rid = row_id(finding.link)
+            rid = row_id(pr.url, finding.link)
             score = {name: scores.get(rid, {}).get(name, "") for name in SCORE_FIELDS}
             common = {"row_id": rid, "caso": pr.caso, "rodada": pr.rodada, "revisor_cego": reviewer,
                       "arquivo": finding.arquivo, "linha": finding.linha, **score}

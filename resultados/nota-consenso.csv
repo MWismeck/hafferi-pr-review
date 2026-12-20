@@ -1,73 +1,73 @@
 row_id,id_gabarito,classificacao,severidade_ok,utilidade,fonte
-b353190d08,G01,pegou,sim,2,ambos
-fbcc863d5f,,ruido,,1,ambos
-0fcf6534a4,G01,pegou,sim,2,ambos
-d1143ec5a4,,extra_real,,2,ambos
-61f97cd573,G02,pegou,sim,2,ambos
-dad259c843,G02,pegou,sim,2,ambos
-3d4a92c796,G03,pegou,sim,2,duplicata trocada (A2)
-bdd4d71927,,ruido,,1,duplicata trocada (A2)
-510b315c14,G03,pegou,sim,2,ambos
-9097d4e67a,,ruido,,1,ambos
-5def0fe2f5,,ruido,,1,ambos
-0bac567773,G04,pegou,sim,2,ambos
-644cecf474,,ruido,,1,ambos
-7e93e4c5dc,,ruido,,1,ambos
-13ed51e6b7,G05,pegou,nao,2,regra (A2)
-c7eba350fc,G05,pegou,sim,2,ambos
-92ac4db78f,,ruido,,1,ambos
-d750c4d689,G06,pegou,sim,2,ambos
-c6139e333f,G06,pegou,sim,2,ambos
-8854e43d8f,G07,pegou,sim,2,ambos
-c765856461,G07,pegou,sim,2,ambos
-aabf871280,G07,pegou,sim,2,ambos
-09a10cf28c,G07,pegou,sim,2,ambos
-59d4724d6e,,ruido,,1,ambos
-7e9e8d3b1b,,ruido,,1,ambos
-4471bde576,,ruido,,1,ambos
-454cd34742,,ruido,,1,ambos
-b47d6991e0,,falso_positivo,,0,regra (A2)
-459f3c15fe,,falso_positivo,,0,regra (A2)
-795ea099bc,,ruido,,1,ambos
-0d1f7b580a,,ruido,,1,ambos
-701d9ed8a5,,ruido,,1,ambos
-f839de9aa3,,ruido,,1,ambos
-66913ecf63,,ruido,,1,ambos
-ed0c0a4890,,ruido,,1,ambos
-4412dfd298,,ruido,,1,ambos
-22ea035042,,ruido,,1,ambos
-588d2973f2,,ruido,,1,ambos
-9177247003,,ruido,,1,ambos
-86f6e8f33d,,ruido,,1,ambos
-52b3748683,G07,pegou,sim,2,ambos
-e927abbf01,,ruido,,1,ambos
-2de05532ce,G07,pegou,sim,2,ambos
-6748820635,G07,pegou,sim,2,ambos
-80b5b5c901,G07,pegou,sim,2,ambos
-52bcbe2b31,G08,pegou,sim,2,ambos
-fa4492db6f,G08,pegou,sim,2,ambos
-1568eefd9b,G08,pegou,sim,2,ambos
-ac70e1642f,G08,pegou,sim,1,desempate (A1)
-eb3d3037f7,,extra_real,,1,desempate (A1)
-8f0641509d,G08,pegou,sim,2,ambos
-41cd661561,G08,pegou,sim,2,ambos
-ee763d4158,G09,pegou,sim,2,ambos
-d6c13a902a,,ruido,,1,ambos
-dc6e9196dc,G09,pegou,sim,2,ambos
-9966ee7338,G10,pegou,sim,2,ambos
-8e44978251,,extra_real,,1,desempate (A2)
-56ac91441e,,ruido,,1,ambos
-3967058c41,,ruido,,1,ambos
-afc2614bcf,,ruido,,1,ambos
-7ccd463948,G10,pegou,sim,2,ambos
-ed45e038db,,ruido,,1,ambos
-c44dabbbb6,G10,pegou,sim,2,ambos
-aabffb5493,G11,pegou,sim,2,ambos
-70f66efac0,,ruido,,1,ambos
-afc969c7d1,G11,pegou,sim,2,duplicata trocada (A2)
-c35fdacb42,G11,pegou,sim,2,duplicata trocada (A2)
-d71a5bb4a1,,ruido,,1,duplicata trocada (A2)
-bb0a539e95,G12,pegou,sim,2,ambos
-05e6d38c6a,G12,pegou,nao,1,duplicata trocada (A2)
-c243671910,,ruido,,1,duplicata trocada (A2)
-0f69a7c2cd,,ruido,,1,ambos
+66c9f0d91e,G01,pegou,sim,2,ambos
+653075e999,,ruido,,1,ambos
+ea4dce11b5,G01,pegou,sim,2,ambos
+5e32869d8b,,extra_real,,2,ambos
+d4580da9a0,G02,pegou,sim,2,ambos
+eea563054e,G02,pegou,sim,2,ambos
+3751a17c05,G03,pegou,sim,2,duplicata trocada (A2)
+4c94f3203e,,ruido,,1,duplicata trocada (A2)
+7a594d5af9,G03,pegou,sim,2,ambos
+ee1368fdec,,ruido,,1,ambos
+620c5a9316,,ruido,,1,ambos
+c3b0507ada,G04,pegou,sim,2,ambos
+8f3a5c928a,,ruido,,1,ambos
+2835a92b07,,ruido,,1,ambos
+5ff7be62cb,G05,pegou,nao,2,regra (A2)
+09780b4327,G05,pegou,sim,2,ambos
+27264e7977,,ruido,,1,ambos
+b3be0f64d7,G06,pegou,sim,2,ambos
+fde645e5a7,G06,pegou,sim,2,ambos
+f87f75e239,G07,pegou,sim,2,ambos
+c18c8a8385,G07,pegou,sim,2,ambos
+e070100a8c,G07,pegou,sim,2,ambos
+a14705007d,G07,pegou,sim,2,ambos
+414455a4ba,,ruido,,1,ambos
+3f92770bbe,,ruido,,1,ambos
+25711ae28c,,ruido,,1,ambos
+360b281ec9,,ruido,,1,ambos
+917b1a12aa,,falso_positivo,,0,regra (A2)
+60663ea721,,falso_positivo,,0,regra (A2)
+792d715729,,ruido,,1,ambos
+54c011fe5e,,ruido,,1,ambos
+931e0f791c,,ruido,,1,ambos
+dbcec2be21,,ruido,,1,ambos
+aaa1a5efde,,ruido,,1,ambos
+98594d76d6,,ruido,,1,ambos
+933ed22c9d,,ruido,,1,ambos
+8b1f483900,,ruido,,1,ambos
+d82ce72538,,ruido,,1,ambos
+e5fa8d9e8b,,ruido,,1,ambos
+b063d877e4,,ruido,,1,ambos
+e5bbef85a9,G07,pegou,sim,2,ambos
+b4ba61ffe1,,ruido,,1,ambos
+e717d14a3b,G07,pegou,sim,2,ambos
+4b606b442e,G07,pegou,sim,2,ambos
+3334fb0d58,G07,pegou,sim,2,ambos
+46effe8c88,G08,pegou,sim,2,ambos
+51b39172ef,G08,pegou,sim,2,ambos
+ae620b0a43,G08,pegou,sim,2,ambos
+cc17e9bfae,G08,pegou,sim,1,desempate (A1)
+ba1cefb220,,extra_real,,1,desempate (A1)
+aca8496c3c,G08,pegou,sim,2,ambos
+95fe7a6543,G08,pegou,sim,2,ambos
+42c06796d6,G09,pegou,sim,2,ambos
+e40db24c6b,,ruido,,1,ambos
+f46a62de52,G09,pegou,sim,2,ambos
+6c9008fa15,G10,pegou,sim,2,ambos
+266a907144,,extra_real,,1,desempate (A2)
+1e67b12b8f,,ruido,,1,ambos
+8d4e4bc0e0,,ruido,,1,ambos
+1ac432e0ee,,ruido,,1,ambos
+c8f90e37c4,G10,pegou,sim,2,ambos
+8314029249,,ruido,,1,ambos
+29af7475fe,G10,pegou,sim,2,ambos
+f82604dff0,G11,pegou,sim,2,ambos
+67a38e4cec,,ruido,,1,ambos
+54deb6a48c,G11,pegou,sim,2,duplicata trocada (A2)
+c64d600e55,G11,pegou,sim,2,duplicata trocada (A2)
+6f265e6cf7,,ruido,,1,duplicata trocada (A2)
+368c02a6c3,G12,pegou,sim,2,ambos
+3c08f6a149,G12,pegou,nao,1,duplicata trocada (A2)
+71d69cd29d,,ruido,,1,duplicata trocada (A2)
+3319a70196,,ruido,,1,ambos

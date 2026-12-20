@@ -176,6 +176,13 @@ class BlindTextTest(unittest.TestCase):
         self.assertEqual(text, "**Suggestion:** hostPath is writable.")
 
 
+class RowIdTest(unittest.TestCase):
+    def test_same_alert_in_two_pull_requests_gets_two_ids(self):
+        alert = "https://github.com/o/r/security/code-scanning/7"
+        self.assertNotEqual(coletar.row_id("https://github.com/o/r/pull/2", alert),
+                            coletar.row_id("https://github.com/o/r/pull/3", alert))
+
+
 class AssignReviewersTest(unittest.TestCase):
     def test_keeps_existing_and_assigns_distinct_reviewers(self):
         key = coletar.assign_reviewers(["01", "02"], {"01": {"free": "Reviewer 2", "claude": "Reviewer 1"}})
