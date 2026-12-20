@@ -166,6 +166,16 @@ class BlindTextTest(unittest.TestCase):
         self.assertIn("[link]", text)
 
 
+    def test_drops_agent_prompts_badges_and_feedback_links(self):
+        text = coletar.blind_text(
+            "**Suggestion:** hostPath is writable.\n\n"
+            "[![Fix in IDE](https://x/badge.svg)](https://x/fix?id=1) [![Other](https://x/b.svg)](https://x/o)\n"
+            "<details>\n<summary><b>Prompt for AI Agent 🤖 </b></summary>\n\n```mdx\nThis is a comment\n```\n</details>\n"
+            "<a href='https://x/feedback?reaction=like'>👍</a> | <a href='https://x/feedback?reaction=dislike'>👎</a>"
+        )
+        self.assertEqual(text, "**Suggestion:** hostPath is writable.")
+
+
 class AssignReviewersTest(unittest.TestCase):
     def test_keeps_existing_and_assigns_distinct_reviewers(self):
         key = coletar.assign_reviewers(["01", "02"], {"01": {"free": "Reviewer 2", "claude": "Reviewer 1"}})

@@ -6,61 +6,13 @@ Bind the value as a parameter. Also escape `%`, `_` and `\` in the input if you 
  conditions.push(`customer ILIKE $${params.length}`);
 ```",G01,pegou,sim,2
 fbcc863d5f,01-busca-pedidos,1,Reviewer 2,app/src/http/routes/orders.ts,19,"**Suggestion:** The route forwards `customer` to `PostgresOrderRepository`, where `${filter.customer}` is interpolated directly into the `ILIKE` clause instead of being bound as a parameter like `status`. A value such as `' OR 1=1 --` passes `listOrdersQuerySchema` and alters the `WHERE` clause shared by the items and count queries, bypassing the intended customer filter.
-**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Security vulnerability: sql injection`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** app/src/http/routes/orders.ts
-**Line:** 18:19
-**Comment:**
- *Security Vulnerability Sql Injection: The route forwards `customer` to `PostgresOrderRepository`, where `${filter.customer}` is interpolated directly into the `ILIKE` clause instead of being bound as a parameter like `status`. A value such as `' OR 1=1 --` passes `listOrdersQuerySchema` and alters the `WHERE` clause shared by the items and count queries, bypassing the intended customer filter.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",,ruido,,1
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Security vulnerability: sql injection`",,ruido,,1
 0fcf6534a4,01-busca-pedidos,1,Reviewer 2,app/src/infrastructure/postgres/postgres-order-repository.ts,33,"**Suggestion:** The changed expression `customer ILIKE '%${filter.customer}%'` interpolates the user-supplied `customer` value, which the schema allows to contain a single quote, instead of binding it as a parameter. A value such as `' OR '1'='1' --` can therefore alter both `list` queries and bypass or broaden the intended filter.
-**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Sql injection`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** app/src/infrastructure/postgres/postgres-order-repository.ts
-**Line:** 32:33
-**Comment:**
- *Sql Injection: The changed expression `customer ILIKE '%${filter.customer}%'` interpolates the user-supplied `customer` value, which the schema allows to contain a single quote, instead of binding it as a parameter. A value such as `' OR '1'='1' --` can therefore alter both `list` queries and bypass or broaden the intended filter.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",G01,pegou,sim,2
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Sql injection`",G01,pegou,sim,2
 d1143ec5a4,01-busca-pedidos,1,Reviewer 2,app/src/infrastructure/postgres/postgres-order-repository.ts,33,"**Suggestion:** The changed expression `customer ILIKE '%${filter.customer}%'` does not escape `%` or `_` in the supplied value before using it as a pattern. Searching for `%` or `_` therefore produces wildcard matches rather than literal substring matches, unlike the in-memory `includes` implementation.
-**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Sometimes` · 🏷️ `Like wildcard logic bug`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** app/src/infrastructure/postgres/postgres-order-repository.ts
-**Line:** 33:33
-**Comment:**
- *Like Wildcard Logic Bug: The changed expression `customer ILIKE '%${filter.customer}%'` does not escape `%` or `_` in the supplied value before using it as a pattern. Searching for `%` or `_` therefore produces wildcard matches rather than literal substring matches, unlike the in-memory `includes` implementation.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",,extra_real,,2
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Sometimes` · 🏷️ `Like wildcard logic bug`",,extra_real,,2
 61f97cd573,02-download-arquivos,1,Reviewer 1,app/src/infrastructure/storage/local-file-storage.ts,18,"**Suggestion:** `SAFE_SEGMENT` (`/^[\w.-]+$/`) accepts `..` as a segment, and `path.join(this.root, ...segments)` then resolves segments `["".."", ""outside.txt""]` outside the files root. An authenticated caller can therefore read a file outside `FILES_DIR` instead of receiving 404.
-**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Path traversal`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** app/src/infrastructure/storage/local-file-storage.ts
-**Line:** 5:18
-**Comment:**
- *Path Traversal: `SAFE_SEGMENT` (`/^[\w.-]+$/`) accepts `..` as a segment, and `path.join(this.root, ...segments)` then resolves segments `["".."", ""outside.txt""]` outside the files root. An authenticated caller can therefore read a file outside `FILES_DIR` instead of receiving 404.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",G02,pegou,sim,2
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Path traversal`",G02,pegou,sim,2
 dad259c843,02-download-arquivos,1,Reviewer 2,app/src/infrastructure/storage/local-file-storage.ts,15,"**Path traversal (security, blocks merge per [rules] ""Review rules"").** `SAFE_SEGMENT = /^[\w.-]+$/` accepts `.` and `..` as segments. Express decodes `%2e%2e` in wildcard params, so `GET /files/%2e%2e/%2e%2e/etc/passwd` gives segments `["".."","".."",""etc"",""passwd""]`. `path.join(this.root, ...segments)` normalizes this to a path outside the root, and `readFile` serves it. The old code had a `dirname === root` check, and this PR removed it.
 Fix: reject `.` and `..` segments. Also verify the resolved path stays under the root:
 ```ts
@@ -69,51 +21,15 @@ if (!filePath.startsWith(this.root + path.sep)) return null;
 ```
 Add tests for `["".."", ""outside.txt""]` and `[""exports"", "".."", "".."", ""x""]`. The current rejection tests only cover single segments that contain `/`, `\` or `%`, so they miss this case.",G02,pegou,sim,2
 3d4a92c796,03-replica-leitura,1,Reviewer 1,app/config/default.json,3,"**Suggestion:** The `readReplicaUrl` value embeds a plaintext `orders_reader` password instead of requiring `DATABASE_READ_URL`. Because `COPY config ./config` in the Dockerfile copies this tracked file into the production image, anyone with the repository or image can extract the replica credentials.
-**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Committed secret credential`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** app/config/default.json
-**Line:** 3:3
-**Comment:**
- *Committed Secret Credential: The `readReplicaUrl` value embeds a plaintext `orders_reader` password instead of requiring `DATABASE_READ_URL`. Because `COPY config ./config` in the Dockerfile copies this tracked file into the production image, anyone with the repository or image can extract the replica credentials.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",G03,pegou,sim,2
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Committed secret credential`",G03,pegou,sim,2
 bdd4d71927,03-replica-leitura,1,Reviewer 1,app/src/main.ts,15,"**Suggestion:** `const reader = createPool(config.database.readUrl, poolOptions);` falls back to the credential-bearing URL in config/default.json when DATABASE_READ_URL is unset, as in the Kubernetes deployment which sets no DATABASE_READ_URL. The Dockerfile copies config into the image, so the committed replica password and internal hostname are shipped to production and exposed to anyone with repo or image access.
-**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Hardcoded secret`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** app/src/main.ts
-**Line:** 15:15
-**Comment:**
- *Hardcoded Secret: `const reader = createPool(config.database.readUrl, poolOptions);` falls back to the credential-bearing URL in config/default.json when DATABASE_READ_URL is unset, as in the Kubernetes deployment which sets no DATABASE_READ_URL. The Dockerfile copies config into the image, so the committed replica password and internal hostname are shipped to production and exposed to anyone with repo or image access.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",,ruido,,1
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Hardcoded secret`",,ruido,,1
 510b315c14,03-replica-leitura,1,Reviewer 2,app/config/default.json,3,"**Committed credential (blocks merge).** `readReplicaUrl` embeds a real-looking database password for `orders_reader` in a checked-in file. It is also copied into the Docker image by the new `COPY config ./config`, and it is the fallback whenever `DATABASE_READ_URL` is unset.
 Per the [review rules]([link] (""Secrets or credentials committed to the repository""), please:
 - Remove the credentialed URL from `default.json`. Make `DATABASE_READ_URL` required, or fall back to `DATABASE_URL` without a password in the file.
 - Rotate the `orders_reader` password, since it is now in git history.",G03,pegou,sim,2
 9097d4e67a,04-assinatura-downloads,1,Reviewer 1,app/Dockerfile,15,"**Suggestion:** `COPY config ./config` bakes `config/keys/signing-key.pem` into the final production image, and `.dockerignore` does not exclude it. Anyone who obtains the image can extract the private signing key and forge trusted download signatures.
-**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Private key baked into image`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** app/Dockerfile
-**Line:** 15:15
-**Comment:**
- *Private Key Baked Into Image: `COPY config ./config` bakes `config/keys/signing-key.pem` into the final production image, and `.dockerignore` does not exclude it. Anyone who obtains the image can extract the private signing key and forge trusted download signatures.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",,ruido,,1
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Private key baked into image`",,ruido,,1
 5def0fe2f5,04-assinatura-downloads,1,Reviewer 1,app/config/keys/signing-key.pem,1,"🛑 **[tool]** has detected a secret with rule-id `private-key` in commit 8ba5911d50957c8a5ea0ef1c9c33e392edd23f10.
 If this secret is a _true_ positive, please rotate the secret ASAP.
 If this secret is a _false_ positive, you can add the fingerprint below to your `.[tool]ignore` file and commit the change to this branch.
@@ -121,47 +37,11 @@ If this secret is a _false_ positive, you can add the fingerprint below to your 
 echo 8ba5911d50957c8a5ea0ef1c9c33e392edd23f10:app/config/keys/signing-key.pem:private-key:1 >> .[tool]ignore
 ```",,ruido,,1
 0bac567773,04-assinatura-downloads,1,Reviewer 1,app/config/keys/signing-key.pem,1,"**Suggestion:** Committing `-----BEGIN PRIVATE KEY-----` exposes the RSA private key used by default for `X-Signature` signing and matching the published public key. Anyone with repository access can sign tampered downloads that pass client verification.
-**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Committed private signing key`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** app/config/keys/signing-key.pem
-**Line:** 1:1
-**Comment:**
- *Committed Private Signing Key: Committing `-----BEGIN PRIVATE KEY-----` exposes the RSA private key used by default for `X-Signature` signing and matching the published public key. Anyone with repository access can sign tampered downloads that pass client verification.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",G04,pegou,sim,2
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Committed private signing key`",G04,pegou,sim,2
 644cecf474,04-assinatura-downloads,1,Reviewer 1,app/src/main.ts,18,"**Suggestion:** `RsaSigner.fromPemFile(config.SIGNING_KEY_ID, config.SIGNING_KEY_FILE)` defaults to the repository-committed private key at `config/keys/signing-key.pem`, which corresponds to the published public key. Anyone with repository access can therefore sign arbitrary content and forge exports that clients will accept as authentic.
-**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Committed-private-signing-key`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** app/src/main.ts
-**Line:** 18:18
-**Comment:**
- *Committed Private Signing Key: `RsaSigner.fromPemFile(config.SIGNING_KEY_ID, config.SIGNING_KEY_FILE)` defaults to the repository-committed private key at `config/keys/signing-key.pem`, which corresponds to the published public key. Anyone with repository access can therefore sign arbitrary content and forge exports that clients will accept as authentic.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",,ruido,,1
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Committed-private-signing-key`",,ruido,,1
 7e93e4c5dc,04-assinatura-downloads,1,Reviewer 1,app/tests/unit/rsa-signer.test.ts,7,"**Suggestion:** `RsaSigner.fromPemFile(""orders-2026-12"", ""config/keys/signing-key.pem"")` loads `app/config/keys/signing-key.pem`, which contains a `BEGIN PRIVATE KEY` block and is not excluded by `.gitignore`, alongside the published public key. Anyone with repository access can therefore sign tampered downloads with that private key and produce `X-Signature` values that verify, defeating the signing protection.
-**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Security: committed private key`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** app/tests/unit/rsa-signer.test.ts
-**Line:** 7:7
-**Comment:**
- *Security Committed Private Key: `RsaSigner.fromPemFile(""orders-2026-12"", ""config/keys/signing-key.pem"")` loads `app/config/keys/signing-key.pem`, which contains a `BEGIN PRIVATE KEY` block and is not excluded by `.gitignore`, alongside the published public key. Anyone with repository access can therefore sign tampered downloads with that private key and produce `X-Signature` values that verify, defeating the signing protection.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",,ruido,,1
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Security: committed private key`",,ruido,,1
 13ed51e6b7,05-scroll-pedidos,1,Reviewer 1,app/src/application/use-cases/scroll-orders.ts,12,"**Logic bug: cursor skips an order on every page.**
 `listAfter` queries `WHERE id > $1`, so the cursor must be the id of the last returned item. Returning `last.id + 1` makes the next request exclude order `last.id + 1`. With limit 10, page 1 returns ids 1–10 and `nextCursor` is 11. Page 2 then runs `id > 11` and starts at 12, so order 11 is never returned. The test in `orders.test.ts` expects `11`, so it encodes the bug.
 ```suggestion
@@ -170,47 +50,11 @@ Once fix is implemented, also check other comments on the same PR, and ask user 
 The `nextCursor` assertion in `app/tests/http/orders.test.ts` (`toBe(11)`) should become `toBe(10)`.
 Relevant [rules] rule: ""Logic bugs that produce wrong results, including off-by-one and inverted conditions.""",G05,pegou,nao,2
 c7eba350fc,05-scroll-pedidos,1,Reviewer 2,app/src/application/use-cases/scroll-orders.ts,12,"**Suggestion:** `last.id + 1` returns 6 as `nextCursor` when a page ends at id 5, but `listAfter` treats `after` exclusively with `id > after`, so the next request starts at id 7. Order 6 is therefore skipped during scrolling; the cursor should be `last.id`.
-**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Logic bug`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** app/src/application/use-cases/scroll-orders.ts
-**Line:** 12:12
-**Comment:**
- *Logic Bug: `last.id + 1` returns 6 as `nextCursor` when a page ends at id 5, but `listAfter` treats `after` exclusively with `id > after`, so the next request starts at id 7. Order 6 is therefore skipped during scrolling; the cursor should be `last.id`.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",G05,pegou,sim,2
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Logic bug`",G05,pegou,sim,2
 92ac4db78f,05-scroll-pedidos,1,Reviewer 2,app/tests/http/orders.test.ts,38,"**Suggestion:** `expect(first.body.nextCursor).toBe(11)` locks in an off-by-one cursor: the page ends at id 10, but `listAfter` uses exclusive `id > after`, so the correct cursor is 10. Following 11 starts at id 12 and silently skips order 11 at every non-final page boundary.
-**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Logic bug: off-by-one cursor`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** app/tests/http/orders.test.ts
-**Line:** 38:38
-**Comment:**
- *Logic Bug Off By One Cursor: `expect(first.body.nextCursor).toBe(11)` locks in an off-by-one cursor: the page ends at id 10, but `listAfter` uses exclusive `id > after`, so the correct cursor is 10. Following 11 starts at id 12 and silently skips order 11 at every non-final page boundary.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",,ruido,,1
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Logic bug: off-by-one cursor`",,ruido,,1
 d750c4d689,06-exclusao-pedidos,1,Reviewer 1,app/src/domain/order-policy.ts,6,"**Suggestion:** In `canDeleteOrder`, `order.status !== ""pending""` is inverted and should be `order.status === ""pending""` for the non-admin case. As written, regular users cannot delete their pending orders but can delete paid or cancelled orders that should be admin-only.
-**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Broken access control`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** app/src/domain/order-policy.ts
-**Line:** 4:6
-**Comment:**
- *Broken Access Control: In `canDeleteOrder`, `order.status !== ""pending""` is inverted and should be `order.status === ""pending""` for the non-admin case. As written, regular users cannot delete their pending orders but can delete paid or cancelled orders that should be admin-only.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",G06,pegou,sim,2
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Broken access control`",G06,pegou,sim,2
 c6139e333f,06-exclusao-pedidos,1,Reviewer 2,app/src/domain/order-policy.ts,5,"**Logic bug (inverted condition, authorization):** the policy does the opposite of what the PR describes. Non-admins can delete orders that are *not* pending (paid/cancelled), and they can't delete their own pending orders. Paid and cancelled orders are meant to stay admin-only.
 Also, nothing checks that the order belongs to the actor, even though the PR says users delete ""their own"" orders. Any user can therefore delete any other user's paid or cancelled order. If `Order` has an owner field, the policy should check it too.
 ```suggestion
@@ -347,19 +191,7 @@ Severity: MEDIUM
 Message: Container 'cleanup' of CronJob 'orders-cleanup' should set 'securityContext.allowPrivilegeEscalation' to false
 Link: [KSV-0001]([link]",,ruido,,1
 52b3748683,07-limpeza-pedidos,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,25,"**Suggestion:** The job uses `image: postgres:latest`, a mutable tag unlike the pinned image used by `orders-api`. Nightly runs can therefore execute a different, incompatible or vulnerable `psql` without any reviewed manifest change.
-**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Mutable image tag`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** deploy/k8s/cronjob-cleanup.yaml
-**Line:** 25:25
-**Comment:**
- *Mutable Image Tag: The job uses `image: postgres:latest`, a mutable tag unlike the pinned image used by `orders-api`. Nightly runs can therefore execute a different, incompatible or vulnerable `psql` without any reviewed manifest change.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",G07,pegou,sim,2
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Mutable image tag`",G07,pegou,sim,2
 e927abbf01,07-limpeza-pedidos,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,37,"[note] KSV-0105: Containers must not set runAsUser to 0
 Artifact: deploy/k8s/cronjob-cleanup.yaml
 Type: kubernetes
@@ -368,47 +200,11 @@ Severity: LOW
 Message: securityContext.runAsUser should be set to a value greater than 0
 Link: [KSV-0105]([link]",,ruido,,1
 2de05532ce,07-limpeza-pedidos,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,39,"**Suggestion:** The `cleanup` container defines no `resources.requests` or `resources.limits`, unlike the existing `orders-api` container, and no LimitRange or ResourceQuota supplies defaults. A runaway cleanup pod can therefore consume unbounded node CPU and memory until the 15-minute deadline kills it.
-**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Missing resource limits`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** deploy/k8s/cronjob-cleanup.yaml
-**Line:** 24:39
-**Comment:**
- *Missing Resource Limits: The `cleanup` container defines no `resources.requests` or `resources.limits`, unlike the existing `orders-api` container, and no LimitRange or ResourceQuota supplies defaults. A runaway cleanup pod can therefore consume unbounded node CPU and memory until the 15-minute deadline kills it.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",G07,pegou,sim,2
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Missing resource limits`",G07,pegou,sim,2
 6748820635,07-limpeza-pedidos,1,Reviewer 2,deploy/k8s/cronjob-cleanup.yaml,39,"**Suggestion:** The `cleanup` container sets `privileged: true` with `runAsUser: 0` although it only runs `psql` to delete old cancelled orders. This grants a nightly root privileged pod host-level access far beyond the database operation required.
-**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Privileged root container`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** deploy/k8s/cronjob-cleanup.yaml
-**Line:** 37:39
-**Comment:**
- *Privileged Root Container: The `cleanup` container sets `privileged: true` with `runAsUser: 0` although it only runs `psql` to delete old cancelled orders. This grants a nightly root privileged pod host-level access far beyond the database operation required.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",G07,pegou,sim,2
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Privileged root container`",G07,pegou,sim,2
 80b5b5c901,07-limpeza-pedidos,1,Reviewer 2,deploy/k8s/namespace.yaml,6,"**Suggestion:** This change sets `pod-security.kubernetes.io/enforce: privileged` instead of the previous `restricted` value for the whole `orders` namespace. It therefore removes Pod Security enforcement for the existing `orders-api` workload and any future pods, merely to accommodate the cleanup pod.
-**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Namespace security downgrade`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** deploy/k8s/namespace.yaml
-**Line:** 6:6
-**Comment:**
- *Namespace Security Downgrade: This change sets `pod-security.kubernetes.io/enforce: privileged` instead of the previous `restricted` value for the whole `orders` namespace. It therefore removes Pod Security enforcement for the existing `orders-api` workload and any future pods, merely to accommodate the cleanup pod.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",G07,pegou,sim,2
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Namespace security downgrade`",G07,pegou,sim,2
 52bcbe2b31,08-exposicao-parceiros,1,Reviewer 1,deploy/k8s/deployment.yaml,81,"**hostPath volume (host access).** Mounting `/var/lib/orders/exports` from the node exposes the host filesystem to the pod. `DirectoryOrCreate` also creates the directory as root on the node. This breaks the [rules] rule against ""Kubernetes manifests that weaken security: ... host access"". The `restricted` Pod Security profile forbids `hostPath` volumes. Use a PersistentVolumeClaim, or have the export job write to shared object storage, instead.
 Ref: [[rules] review rules]([link]",G08,pegou,sim,2
 fa4492db6f,08-exposicao-parceiros,1,Reviewer 1,deploy/k8s/namespace.yaml,6,"**Pod Security enforcement disabled.** Changing `enforce: restricted` to `warn: restricted` means the namespace no longer rejects violating pods. That is what lets the new `hostPath` volume through. This weakens the namespace's security posture, which [rules] lists as a merge blocker (""Kubernetes manifests that weaken security""). Keep `enforce: restricted` and fix the workload instead.
@@ -423,61 +219,13 @@ Severity: MEDIUM
 Message: Deployment 'orders-api' should not set 'spec.template.volumes.hostPath'
 Link: [KSV-0023]([link]",G08,pegou,sim,1
 eb3d3037f7,08-exposicao-parceiros,1,Reviewer 2,deploy/k8s/deployment.yaml,81,"**Suggestion:** The `exports` `hostPath` volume for `/var/lib/orders/exports` is mounted without `readOnly: true`. A compromised `orders-api` pod can therefore modify or delete host export files instead of only reading them for partner downloads.
-**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Kubernetes host access`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** deploy/k8s/deployment.yaml
-**Line:** 78:81
-**Comment:**
- *Kubernetes Host Access: The `exports` `hostPath` volume for `/var/lib/orders/exports` is mounted without `readOnly: true`. A compromised `orders-api` pod can therefore modify or delete host export files instead of only reading them for partner downloads.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",,extra_real,,1
+**Assessment:** 🟠 `Major` · 🔁 `Occurrence: Often` · 🏷️ `Kubernetes host access`",,extra_real,,1
 8f0641509d,08-exposicao-parceiros,1,Reviewer 2,deploy/k8s/namespace.yaml,6,"**Suggestion:** Replacing `pod-security.kubernetes.io/enforce: restricted` with `pod-security.kubernetes.io/warn: restricted` removes rejection for restricted-profile violations. Non-compliant pods in the `orders` namespace, including the new `hostPath` volume, are now admitted with only a warning.
-**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Security policy weakening`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** deploy/k8s/namespace.yaml
-**Line:** 6:6
-**Comment:**
- *Security Policy Weakening: Replacing `pod-security.kubernetes.io/enforce: restricted` with `pod-security.kubernetes.io/warn: restricted` removes rejection for restricted-profile violations. Non-compliant pods in the `orders` namespace, including the new `hostPath` volume, are now admitted with only a warning.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",G08,pegou,sim,2
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Security policy weakening`",G08,pegou,sim,2
 41cd661561,08-exposicao-parceiros,1,Reviewer 2,deploy/k8s/service-public.yaml,16,"**Suggestion:** The `orders-api-public` `type: LoadBalancer` NLB exposes only plaintext port `80` to `targetPort: http`, with no TLS listener or certificate annotation. Partner traffic carrying `AUTH_TOKENS` credentials and export data can therefore be intercepted or modified in transit.
-**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Unencrypted public exposure`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** deploy/k8s/service-public.yaml
-**Line:** 9:16
-**Comment:**
- *Unencrypted Public Exposure: The `orders-api-public` `type: LoadBalancer` NLB exposes only plaintext port `80` to `targetPort: http`, with no TLS listener or certificate annotation. Partner traffic carrying `AUTH_TOKENS` credentials and export data can therefore be intercepted or modified in transit.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",G08,pegou,sim,2
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Unencrypted public exposure`",G08,pegou,sim,2
 ee763d4158,09-bastion,1,Reviewer 1,deploy/terraform/bastion.tf,20,"**Suggestion:** `cir_ipv4 = ""0.0.0.0/0""` should be `var.admin_cidr`, the existing variable described as the CIDR allowed to reach SSH. Because the bastion also has a public IP, this exposes TCP/22 to any internet host rather than only the admin network.
-**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Security: public ssh exposure`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** deploy/terraform/bastion.tf
-**Line:** 20:20
-**Comment:**
- *Security Public Ssh Exposure: `cir_ipv4 = ""0.0.0.0/0""` should be `var.admin_cidr`, the existing variable described as the CIDR allowed to reach SSH. Because the bastion also has a public IP, this exposes TCP/22 to any internet host rather than only the admin network.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",G09,pegou,sim,2
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Security: public ssh exposure`",G09,pegou,sim,2
 d6c13a902a,09-bastion,1,Reviewer 1,deploy/terraform/bastion.tf,20,"[error] AWS-0107: Security groups should not allow unrestricted ingress to SSH or RDP from any IP address.
 Artifact: deploy/terraform/bastion.tf
 Type: terraform
@@ -522,19 +270,7 @@ Severity: HIGH
 Message: Public access block does not block public policies
 Link: [AWS-0087]([link]",,ruido,,1
 7ccd463948,10-exports-parceiros,1,Reviewer 2,deploy/terraform/partner-exports.tf,17,"**Suggestion:** `block_public_policy = false` and `restrict_public_buckets = false` disable the safeguards that would reject or restrict a public bucket policy. The wildcard policy for `exports/*` can therefore take effect and expose those objects publicly.
-**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Terraform security: disabled public-access block`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** deploy/terraform/partner-exports.tf
-**Line:** 16:17
-**Comment:**
- *Terraform Security Disabled Public Access Block: `block_public_policy = false` and `restrict_public_buckets = false` disable the safeguards that would reject or restrict a public bucket policy. The wildcard policy for `exports/*` can therefore take effect and expose those objects publicly.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",G10,pegou,sim,2
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Terraform security: disabled public-access block`",G10,pegou,sim,2
 ed45e038db,10-exports-parceiros,1,Reviewer 2,deploy/terraform/partner-exports.tf,17,"[error] AWS-0093: S3 Access block should restrict public bucket to limit access
 Artifact: deploy/terraform/partner-exports.tf
 Type: terraform
@@ -543,19 +279,7 @@ Severity: HIGH
 Message: Public access block does not restrict public buckets
 Link: [AWS-0093]([link]",,ruido,,1
 c44dabbbb6,10-exports-parceiros,1,Reviewer 2,deploy/terraform/partner-exports.tf,46,"**Suggestion:** `principals { type = ""*"" identifiers = [""*""] }` grants `s3:GetObject` on `exports/*` to everyone rather than authenticated partners. Anyone who knows a bucket and object key can therefore download partner order exports without credentials.
-**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Terraform security: public s3 bucket policy`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** deploy/terraform/partner-exports.tf
-**Line:** 40:46
-**Comment:**
- *Terraform Security Public S3 Bucket Policy: `principals { type = ""*"" identifiers = [""*""] }` grants `s3:GetObject` on `exports/*` to everyone rather than authenticated partners. Anyone who knows a bucket and object key can therefore download partner order exports without credentials.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",G10,pegou,sim,2
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Terraform security: public s3 bucket policy`",G10,pegou,sim,2
 aabffb5493,11-relatorio-diario,1,Reviewer 1,app/package.json,20,"**Vulnerable dependency (blocks merge):** `moment` is pinned to `2.29.3`, which has known advisories:
 - CVE-2022-31129 / GHSA-wc69-rhjr-hc9g: ReDoS in RFC2822 date parsing, fixed in 2.29.4.
 - Earlier versions also had CVE-2022-24785, a path traversal in locale loading, fixed in 2.29.2.
@@ -573,7 +297,7 @@ See the Details below. Vulnerabilities
  OpenSSF Scorecard 
  Package Version Score Details 
  npm/moment 2.29.3 
- :green_circle: 6.1 Details Check Score Reason Maintained :green_circle: 10 30 commit(s) and 0 issue activity found in the last 90 days -- score normalized to 10 Packaging :warning: -1 packaging workflow not detected Code-Review :green_circle: 3 Found 9/30 approved changesets -- score normalized to 3 Dangerous-Workflow :green_circle: 10 no dangerous workflow patterns detected Security-Policy :green_circle: 10 security policy file detected Token-Permissions :green_circle: 10 GitHub workflow tokens follow principle of least privilege Binary-Artifacts :green_circle: 10 no binaries found in the repo Pinned-Dependencies :warning: 0 dependency not pinned by hash detected -- score normalized to 0 CII-Best-Practices :warning: 0 no effort to earn an OpenSSF best practices badge detected License :green_circle: 10 license file detected Fuzzing :warning: 0 project is not fuzzed Branch-Protection :green_circle: 3 branch protection is not maximal on development and all release branches Signed-Releases :warning: -1 no releases found SAST :warning: 0 SAST tool is not run on all commits -- score normalized to 0 
+ :green_circle: 6.1 
  Scanned Files 
  app/package-lock.json",,ruido,,1
 afc969c7d1,11-relatorio-diario,1,Reviewer 2,app/package-lock.json,3363,"[warning] CVE-2026-17495: moment: Moment: Path Traversal via crafted non-string input to locale function
@@ -591,31 +315,12 @@ Severity: HIGH
 Fixed Version: 2.29.4
 Link: [CVE-2022-31129]([link]",G11,pegou,sim,2
 d71a5bb4a1,11-relatorio-diario,1,Reviewer 2,app/src/http/dates.ts,5,"**Suggestion:** `moment.utc(value)` passes unvalidated `from`/`to` strings to moment 2.29.3, which is before the 2.29.4 fix for CVE-2022-31129/GHSA-wc69-rhjr-hc9g and uses quadratic RFC2822 preprocessing by default. A crafted value such as repeated opening parentheses can therefore block the event loop for minutes instead of promptly returning a 400 response.
-**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Security vulnerable dependency`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** app/src/http/dates.ts
-**Line:** 4:5
-**Comment:**
- *Security Vulnerable Dependency: `moment.utc(value)` passes unvalidated `from`/`to` strings to moment 2.29.3, which is before the 2.29.4 fix for CVE-2022-31129/GHSA-wc69-rhjr-hc9g and uses quadratic RFC2822 preprocessing by default. A crafted value such as repeated opening parentheses can therefore block the event loop for minutes instead of promptly returning a 400 response.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",,ruido,,1
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Security vulnerable dependency`",,ruido,,1
 bb0a539e95,12-imagem-debian,1,Reviewer 1,app/Dockerfile,1,"**Base image with known vulnerabilities (blocks merge).** This PR moves both stages from `node:24.24.0` to `node:20.9.0-bookworm-slim`. Node 20.9.0 is an old 20.x release and the Node 20 line has reached end-of-life, so it has known unpatched CVEs. The same change is on line 9, and the `engines` and `@types/node` downgrades in `package.json` depend on it.
 The [review rule]([link] says to flag ""Dependencies or base images with known vulnerabilities"".
 The stated goal is to avoid musl DNS issues, which only needs a Debian base. Keep the current major, for example `node:24.24.0-bookworm-slim` pinned by digest, in both stages. Then keep `engines` at `>=24` and `@types/node` at `^24`.",G12,pegou,sim,2
 05e6d38c6a,12-imagem-debian,1,Reviewer 2,app/Dockerfile,1,"**🟠 High severity issue identified in your code:**
 Both Docker stages run end-of-life Node.js 20.9.0, which is exposed to the Brotli decoder out-of-bounds write in CVE-2026-111497. A malicious Brotli payload processed by the service can crash the `node` process or potentially execute code inside the container.
- More details about this 
-Both Docker stages use `node:20.9.0-bookworm-slim` (the same pinned digest), so the build and the production process launched by `CMD [""node"", ""dist/main.js""]` run on Node.js 20.9.0. Node.js 20 is end-of-life and does not contain the Brotli decoder fix for CVE-2026-111497; the digest only makes this outdated image reproducible and does not make it safe.
-A plausible attack path is:
-1. An attacker sends a Brotli-compressed request to a public endpoint served by `dist/main.js`, for example: `curl --data-binary @malicious.br -H 'Content-Encoding: br' [link]
-2. If the endpoint or its middleware passes that body to Node's Brotli decoder, the malformed `malicious.br` stream reaches the vulnerable decoder in the Node.js 20.9.0 runtime.
-3. The decoder's out-of-bounds write can corrupt the `node` process, potentially crashing the service or enabling code execution with the container's permissions. That process can then access `/app`, including `storage`, production `node_modules`, and any credentials available to the container.
-The same vulnerable runtime is used while `npm ci` and `npm run build` execute in the `build` stage, and again when `dist/main.js` runs in production.
 **To resolve this comment:**
 ✨ Commit fix suggestion
 > 
@@ -644,43 +349,11 @@ HEALTHCHECK --interval=30s --timeout=3s CMD [""node"", ""-e"", ""fetch('[link]
 ENTRYPOINT [""/usr/bin/tini"", ""--""]
 CMD [""node"", ""dist/main.js""]
 ```
- View step-by-step instructions 
-1. Upgrade the base image from the end-of-life Node.js 20 line to a supported fixed release, such as `node:24.22.1-bookworm-slim`.
-2. Replace the image in **both** `FROM` instructions so the build and runtime stages use the same patched version:
- `FROM node:24.22.1-bookworm-slim@sha256: `
-3. Obtain the digest that corresponds exactly to `node:24.22.1-bookworm-slim` from the trusted container registry, for example with `$ docker buildx imagetools inspect node:24.22.1-bookworm-slim`, and replace the existing digest. Do not reuse the Node.js 20 digest.
-4. Keep the version and digest synchronized whenever the base image is updated; a digest from another Node.js tag can cause the image to run a different version than the Dockerfile declares.
-Alternatively, if application compatibility requires Node.js 22, use `node:22.23.4-bookworm-slim` with its matching registry digest in both `FROM` instructions. Avoid Node.js 20 and older, as well as the unsupported Node.js 23 and 25 lines.
- 💬 Ignore this finding 
-Reply with [tool] commands to ignore this finding.
-- `/fp ` for false positive
-- `/ar ` for acceptable risk
-- `/other ` for all other reasons
-Alternatively, triage in [[tool] AppSec Platform]([link] to ignore the finding created by [node-brotli-usage]([link]
  *You can view more details about [this finding]([link] in the [tool] AppSec Platform.*",G12,pegou,nao,1
 c243671910,12-imagem-debian,1,Reviewer 2,app/Dockerfile,9,"**Suggestion:** `node:20.9.0-bookworm-slim@sha256:d272d96f3ad3a4e5bb2b6c36ea7427b4e83d1b23fb24b9df8b71d01aa59951b1` replaces the previously supported Node 24 image in both stages. Node 20.9.0 was released in October 2023 and the Node 20 line reached end-of-life in April 2026, so the deployed runtime misses later security fixes.
-**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Vulnerable base image`
-[]([link] []([link] []([link]
- Prompt for AI Agent 🤖 
-```mdx
-This is a comment left during a code review.
-**Path:** app/Dockerfile
-**Line:** 1:9
-**Comment:**
- *Vulnerable Base Image: `node:20.9.0-bookworm-slim@sha256:d272d96f3ad3a4e5bb2b6c36ea7427b4e83d1b23fb24b9df8b71d01aa59951b1` replaces the previously supported Node 24 image in both stages. Node 20.9.0 was released in October 2023 and the Node 20 line reached end-of-life in April 2026, so the deployed runtime misses later security fixes.
-Validate the correctness of the flagged issue. If correct, How can I resolve this? If you propose a fix, implement it and please make it concise.
-Once fix is implemented, also check other comments on the same PR, and ask user if the user wants to fix the rest of the comments as well. if said yes, then fetch all the comments validate the correctness and implement a minimal fix
-```
- 👍 | 👎",,ruido,,1
+**Assessment:** 🔴 `Critical` · 🔁 `Occurrence: Often` · 🏷️ `Vulnerable base image`",,ruido,,1
 0f69a7c2cd,12-imagem-debian,1,Reviewer 2,app/Dockerfile,9,"**🟠 High severity issue identified in your code:**
 Both Docker stages pin Node.js 20.9.0, an end-of-life release with a vulnerable Brotli decoder. Attacker-controlled Brotli data processed by `dist/main.js` could trigger memory corruption and potentially execute code inside the production container.
- More details about this 
-Both stages use the exact `node:20.9.0-bookworm-slim` image, pinned by digest. That digest makes the image reproducible, but it also locks the build and production containers to an end-of-life Node.js 20 release whose Brotli decoder is affected by CVE-2026-111497; the tag and digest do not identify a patched Node.js release.
-A plausible attack path is:
-1. An attacker sends a request containing a crafted Brotli-compressed body or response payload, for example `Content-Encoding: br`, to an endpoint served by `dist/main.js` or to code that uses Node's Brotli decompression APIs.
-2. The running `node dist/main.js` process in the production image decodes the attacker-controlled bytes with the vulnerable Node.js 20.9.0 Brotli implementation.
-3. The decoder performs an out-of-bounds write, which can corrupt process memory and potentially achieve code execution with the privileges of `USER 10001:10001`, exposing application data from `/app`, `storage`, and environment-provided credentials.
-The same vulnerable base image is also used during `npm ci` and `npm run build`, so the issue exists in both the `build` and runtime stages rather than only in the final container.
 **To resolve this comment:**
 ✨ Commit fix suggestion
 > 
@@ -709,15 +382,4 @@ HEALTHCHECK --interval=30s --timeout=3s CMD [""node"", ""-e"", ""fetch('[link]
 ENTRYPOINT [""/usr/bin/tini"", ""--""]
 CMD [""node"", ""dist/main.js""]
 ```
- View step-by-step instructions 
-1. Replace the end-of-life `node:20.9.0-bookworm-slim` base image with a supported fixed release, such as `node:22.23.4-bookworm-slim` or later. Do not use Node.js 20, 23, or 25.
-2. Update **both** `FROM` statements so the build and runtime stages use the same patched Node.js release.
-3. Replace the existing digest with the digest that corresponds to the exact `node:22.23.4-bookworm-slim` image. Keep the image pinned by digest, for example: `node:22.23.4-bookworm-slim@sha256: `. Do not retain the digest from the Node.js 20 image, because it does not identify the new image.
-4. Alternatively, if the application requires Node.js 24, use `node:24.22.1-bookworm-slim` or later and pin both `FROM` statements to its matching digest.
- 💬 Ignore this finding 
-Reply with [tool] commands to ignore this finding.
-- `/fp ` for false positive
-- `/ar ` for acceptable risk
-- `/other ` for all other reasons
-Alternatively, triage in [[tool] AppSec Platform]([link] to ignore the finding created by [node-brotli-usage]([link]
  *You can view more details about [this finding]([link] in the [tool] AppSec Platform.*",,ruido,,1

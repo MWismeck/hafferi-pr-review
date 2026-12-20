@@ -54,11 +54,35 @@ SHA-256 of `gabarito.yaml`, sealed on 2026-12-19:
 582a00fb46ffe710835cbce51f9444057e32d3e09231c6d98785cb0857d82631
 ```
 
-The file is published in `resultados/` after scoring, so anyone can check that it matches.
+It was published after round 1 was scored, together with the cases and the blind key, so anyone can check it:
+
+```bash
+sha256sum resultados/gabarito.yaml
+```
+
+Round 2 runs after this publication. Neither stack is pointed at it: each stack reviews its own mirror, which receives only `app/`, `deploy/`, the review rules and that stack's workflow, never `casos/`, `resultados/` or this README.
 
 ## Scoreboard
 
-TBD
+Round 1, 14 pull requests per stack. Full table, per-problem links and per-category recall in [`resultados/PLACAR.md`](resultados/PLACAR.md).
+
+| Metric | A (free) | B (Claude) | A+B |
+| --- | --- | --- | --- |
+| F1 | 56.4% | **95.7%** | 69.1% |
+| Recall | **100%** (12/12) | 91.7% (11/12) | 100% (12/12) |
+| Precision | 39.3% (22/56) | **100%** (16/16) | 52.8% (38/72) |
+| Noise per PR | 2.43 | **0.00** | 2.43 |
+| Usefulness (0-2) | 1.29 (0.66 by the stricter scorer) | **2.00** | 1.44 |
+| Severity right when caught | 94.7% | 93.8% | 94.3% |
+| Median minutes to finish | 1.6 | 0.8 | 1.6 |
+| Cost per PR | – | $0.070 (API-equivalent) | – |
+
+- Both controls came back clean on both stacks.
+- Stack A caught every planted problem; most of its noise is low-severity scanner output and repeated comments on the same defect.
+- Stack B missed the committed private key (case 04) and left no comment on that pull request.
+- Scores: two independent scorers ([`nota-independente-1.csv`](resultados/nota-independente-1.csv), [`nota-independente-2.csv`](resultados/nota-independente-2.csv)) agreed on 60 of 72 classifications (Cohen's kappa 0.70). [`nota-consenso.csv`](resultados/nota-consenso.csv) records the source of every final score, including the author's tie-breaks.
+
+Round 2 and consistency between rounds: pending.
 
 ## Limitations
 

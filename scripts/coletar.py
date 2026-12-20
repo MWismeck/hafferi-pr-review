@@ -224,6 +224,9 @@ def collect(api: Api, prs: list[PullRequest]) -> list[PrResult]:
 
 
 def blind_text(text: str) -> str:
+    text = re.sub(r"<details>.*?</details>", "", text, flags=re.DOTALL | re.IGNORECASE)
+    text = re.sub(r"<a [^>]*>\s*(?:👍|👎)\s*</a>\s*\|?", "", text)
+    text = re.sub(r"\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)", "", text)
     text = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", text)
     text = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
     text = re.sub(r"<[^>]+>", " ", text)
