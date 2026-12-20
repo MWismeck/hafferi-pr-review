@@ -223,7 +223,7 @@ def score(items: list[Item], findings: list[Finding], runs: list[Run], stack: st
         if any(run.custo_usd is not None for run in group)
     ]
     return Metrics(
-        prs=len(pairs), findings=len(mine), hits=hits, planted=planted, real=real, noise=noise,
+        prs=len(pairs), findings=len(scored), hits=hits, planted=planted, real=real, noise=noise,
         recall=recall, precision=precision, f1=f1, noise_per_pr=ratio(noise, len(pairs)),
         usefulness=statistics.mean(utilities) if utilities else None,
         severity_ok=ratio(sum(1 for f in hit_rows if f.severidade_ok == "sim"), len(hit_rows)),

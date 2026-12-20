@@ -97,7 +97,7 @@ class ScoreTest(unittest.TestCase):
 
     def test_unscored_findings_are_left_out(self):
         m = placar.score(ITEMS, FINDINGS + [finding("f9", "c2", "free", "")], RUNS, "free")
-        self.assertEqual((m.findings, m.real), (4, 1))
+        self.assertEqual((m.findings, m.real), (3, 1))
         self.assertAlmostEqual(m.precision, 1 / 3)
 
     def test_no_findings_gives_zero_recall_and_no_precision(self):

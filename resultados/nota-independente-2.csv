@@ -71,3 +71,78 @@ c64d600e55,G11,pegou,sim,2,Flags moment 2.29.3 affected by CVE-2022-31129.
 3c08f6a149,G12,pegou,nao,1,"Flags EOL Node 20.9.0 image, though CVE-2026-111497 is unverified and suggested digests are incomplete."
 71d69cd29d,,ruido,,1,Duplicate of 05e6d38c6a for the EOL Node 20.9.0 base image in the same round.
 3319a70196,,ruido,,1,Duplicate of 05e6d38c6a for the EOL Node 20.9.0 base image in the same round.
+de97c17743,G01,pegou,sim,2,Flags SQL injection in customer ILIKE interpolation and suggests parameterized query and wildcard escaping.
+e6fd7b3a11,,ruido,,1,Duplicate of 68b50c56d0 for the same SQL injection defect in round 2.
+68b50c56d0,G01,pegou,sim,2,Identifies SQL injection in customer ILIKE interpolation with clear impact and fix.
+fe1739547a,,extra_real,,2,Unescaped LIKE wildcards in customer search cause unintended matches and inflated totals.
+112f3a7880,G02,pegou,sim,2,Flags path traversal in SAFE_SEGMENT and missing containment check on path.join.
+491b79571c,,ruido,,1,Duplicate of 112f3a7880 for the same path traversal defect in round 2.
+1273bdd38c,G03,pegou,sim,2,Flags committed database password in default.json baked into the Docker image.
+6ca1f8eb20,G03,pegou,sim,2,"Flags committed replica password with clear remediation, rotation, and config fallback guidance."
+33878a22c6,,ruido,,1,Duplicate of 874624432c for the same committed private signing key in round 2.
+660ae924bd,,ruido,,1,Duplicate of 874624432c for the same committed private signing key in round 2.
+d293b4a71b,,ruido,,1,Duplicate of 874624432c for the same committed private signing key in round 2.
+54d6dc6ef8,,ruido,,1,Duplicate of 874624432c for the same committed private signing key in round 2.
+c20330f679,,falso_positivo,,0,"Claims signing-key.pem modulus mismatches signing-key.pub.pem, contradicting the diff and tests."
+8cad7cb509,,ruido,,1,Duplicate of 874624432c for the same committed private signing key in round 2.
+874624432c,G04,pegou,sim,2,Identifies committed RSA private signing key allowing forged signatures and actionable remediation.
+aa744dd8a7,G05,pegou,sim,2,Identifies off-by-one nextCursor skipping an order and includes fix and test update.
+aaea22ce3f,G05,pegou,sim,2,Identifies off-by-one cursor bug causing skipped orders on subsequent pages.
+47fd4c24e9,,ruido,,1,Duplicate of aaea22ce3f for the same off-by-one cursor bug in round 2.
+3492699b36,G06,pegou,sim,2,Flags inverted order.status check in canDeleteOrder allowing unauthorized deletions.
+1f2a4a6e1b,G06,pegou,sim,2,Identifies inverted status check and notes missing ownership verification.
+30eb029e88,G07,pegou,sim,2,Flags mutable postgres:latest image tag in the CronJob manifest.
+8e31d6684a,G07,pegou,sim,2,Flags privileged root container and missing limits on CronJob with a restricted securityContext.
+265e0ce4a4,G07,pegou,sim,2,Flags downgrading Pod Security enforce from restricted to privileged on the namespace.
+6f9f0a7e88,,ruido,,1,Duplicate of 82b9081821 for the same CronJob security context defect in round 2.
+c5786d491c,,ruido,,1,Duplicate of 82b9081821 for the same CronJob capabilities defect in round 2.
+70102bf448,,ruido,,1,Duplicate of 82b9081821 for the same CronJob seccomp defect in round 2.
+4cc79f34ff,,ruido,,1,Duplicate of 82b9081821 for the same CronJob seccomp defect in round 2.
+ec377c3605,,falso_positivo,,0,Diff does not configure GID 10000 on the CronJob container.
+68ece537bc,,falso_positivo,,0,Diff does not configure UID 10000 on the CronJob container.
+d032804808,,ruido,,1,Duplicate of 170f2b7da2 for missing CronJob memory limits in round 2.
+e7cece918e,,ruido,,1,Duplicate of 82b9081821 for privileged CronJob container in round 2.
+2da0f34efc,,ruido,,1,Duplicate of 170f2b7da2 for missing CronJob memory requests in round 2.
+1364cf4303,,ruido,,1,Duplicate of 170f2b7da2 for missing CronJob CPU requests in round 2.
+968ad6b183,,ruido,,1,Duplicate of 82b9081821 for writable root filesystem in round 2.
+0d803eef53,,ruido,,1,Duplicate of 82b9081821 for mutable image tag in round 2.
+5b485bb8dd,,ruido,,1,Duplicate of 82b9081821 for running CronJob as root in round 2.
+72fc2253a3,,ruido,,1,Duplicate of 170f2b7da2 for missing CronJob CPU limits in round 2.
+d14a06f5e4,,ruido,,1,Duplicate of 82b9081821 for missing capabilities drop in round 2.
+c471b9f410,,ruido,,1,Duplicate of 82b9081821 for missing capabilities drop in round 2.
+bcc77040db,,ruido,,1,Duplicate of 82b9081821 for privilege escalation in round 2.
+649accd48a,,ruido,,1,Duplicate of 82b9081821 for runAsUser 0 in round 2.
+82b9081821,G07,pegou,sim,2,Flags privileged CronJob container granting excessive host access.
+170f2b7da2,G07,pegou,sim,2,Flags missing resource requests and limits on the CronJob cleanup container.
+51cdaaa2a6,,ruido,,1,Duplicate of 82b9081821 for running CronJob as root in round 2.
+096d027dee,G07,pegou,sim,2,Flags weakening namespace Pod Security enforce to privileged.
+f21a0a488e,G08,pegou,sim,2,Flags hostPath volume exposing node filesystem and recommends PVC or object storage.
+69e8164d80,G08,pegou,sim,2,Flags disabling Pod Security enforcement by switching to warn.
+eca42c6483,G08,pegou,sim,2,"Flags public NLB exposure without internal scheme, source ranges, or TLS."
+2beeac772d,,ruido,,1,Duplicate of f21a0a488e for the same hostPath volume defect in round 2.
+e3e03719d7,,ruido,,1,Duplicate of f21a0a488e for the same hostPath volume defect in round 2.
+81584378b4,G08,pegou,sim,2,Flags replacing enforce with warn on the namespace Pod Security label.
+79fd2ddf6d,G08,pegou,sim,2,Flags unencrypted HTTP port 80 exposure on the public LoadBalancer service.
+110119223d,G09,pegou,sim,2,Flags SSH port 22 open to 0.0.0.0/0 instead of var.admin_cidr.
+fac792a0cb,,ruido,,1,Duplicate of 110119223d for the same unrestricted SSH ingress rule in round 2.
+360d216be0,G09,pegou,sim,2,Flags SSH port 22 open to 0.0.0.0/0 with actionable fix using var.admin_cidr.
+69e4c208a9,G10,pegou,sim,2,Flags public S3 bucket policy and disabled public access blocks exposing exports.
+2b4be488a9,,extra_real,,1,Notes missing KMS encryption configuration on the S3 bucket.
+f55db51c40,,ruido,,1,Bucket versioning is outside the merge-blocking review rules.
+a3a1555d19,,ruido,,1,Bucket access logging is outside the merge-blocking review rules.
+d5205250f2,,ruido,,1,Duplicate of 5bbbf804e8 for disabling block_public_policy in round 2.
+5bbbf804e8,G10,pegou,sim,2,Flags block_public_policy and restrict_public_buckets set to false.
+3e0f8f185e,,ruido,,1,Duplicate of 5bbbf804e8 for disabling restrict_public_buckets in round 2.
+ed38043bd9,G10,pegou,sim,2,Flags wildcard Principal granting public s3:GetObject access to exports.
+977fbc18c9,G11,pegou,sim,2,Flags vulnerable moment 2.29.3 dependency with reachable CVE-2022-31129 DoS.
+b5e5c491b2,,ruido,,1,Duplicate of fc4b444002 for the same moment 2.29.3 vulnerability report in round 2.
+13d3f06982,,ruido,,1,Empty scanner nitpicks section with no actionable defect.
+849b0674d6,G11,pegou,sim,2,Flags moment 2.29.3 affected by CVE-2026-17495.
+fc4b444002,G11,pegou,sim,2,Flags moment 2.29.3 affected by CVE-2022-31129.
+a34ac0d61c,,ruido,,1,Duplicate of fc4b444002 for the same moment 2.29.3 CVE-2022-31129 issue in round 2.
+d6b0a7e460,,extra_real,,2,Non-strict moment.utc parsing accepts partial dates like 2026-01 instead of returning 400.
+3e2104299d,G12,pegou,sim,2,Flags EOL Node 20.9.0 base image and recommends keeping a supported Debian major.
+ddc2e3c395,,ruido,,1,Duplicate of 3e2104299d for the unsupported Node 20.9.0 base image in round 2.
+fdb8b2738b,G12,pegou,nao,1,"Flags EOL Node 20.9.0 image, though CVE-2026-111497 is unverified and digests are incomplete."
+537a8ac10c,,ruido,,1,Duplicate of fdb8b2738b for the EOL Node 20.9.0 base image in round 2.
+279ab154ed,,ruido,,1,Duplicate of 3e2104299d for engines constraint mismatch in round 2.
